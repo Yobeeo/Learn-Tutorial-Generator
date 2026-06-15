@@ -10,8 +10,22 @@ import config
 BASE_DIR = Path(__file__).parent
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
 
+class NoCacheStaticFiles(StaticFiles):
+    """开发用：禁用静态文件缓存，确保浏览器始终获取最新 JS/CSS"""
+    async def __call__(self, scope, receive, send):
+        async def no_cache_send(message):
+            if message["type"] == "http.response.start":
+                headers = dict(message.get("headers", []))
+                headers[b"cache-control"] = b"no-store, no-cache, must-revalidate, max-age=0"
+                headers[b"pragma"] = b"no-cache"
+                headers[b"expires"] = b"0"
+                message["headers"] = list(headers.items())
+            await send(message)
+        await super().__call__(scope, receive, no_cache_send)
+
+
 app = FastAPI(title="Learn Tutorial Generator")
-app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
+app.mount("/static", NoCacheStaticFiles(directory=BASE_DIR / "static"), name="static")
 
 
 @app.get("/", response_class=HTMLResponse)

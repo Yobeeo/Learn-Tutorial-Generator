@@ -75,6 +75,10 @@ async function submitWizard() {
 
 // ---- Tutorial page (tutorial.html) logic ----
 function initTutorialPage() {
+    // Diagnostic: confirm JS executed
+    const diag = document.getElementById('js-diag');
+    if (diag) { diag.textContent = '⬤ JS 已执行 — 正在连接生成服务…'; diag.style.color = '#1a7f37'; }
+
     if (!document.getElementById('tutorial-page')) return;
     startSSE();
     loadFirstChapter();
