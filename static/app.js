@@ -163,6 +163,9 @@ function startSSE() {
     evtSource.addEventListener('outline_start', () => {
         if (statusText) statusText.textContent = '正在分析你的需求，设计最优学习路径…';
         setGenPhase('outline');
+        // Bump progress bar to show activity immediately
+        if (genFill) genFill.style.width = '3%';
+        if (progressFill) progressFill.style.width = '3%';
     });
 
     evtSource.addEventListener('outline_complete', (e) => {
@@ -200,6 +203,7 @@ function startSSE() {
     });
 
     evtSource.addEventListener('all_complete', () => {
+        if (genFinished) return;  // error already occurred, don't reload
         genFinished = true;
         stopTimer();
         setGenPhase('done');
@@ -211,15 +215,13 @@ function startSSE() {
         setTimeout(() => location.reload(), 2000);
     });
 
-    evtSource.addEventListener('error', (e) => {
+    evtSource.addEventListener('gen_error', (e) => {
         genFinished = true;
         stopTimer();
         let msg = '生成过程中出现错误。';
         try {
-            if (e.data) {
-                const data = JSON.parse(e.data);
-                msg = data.msg || msg;
-            }
+            const data = JSON.parse(e.data);
+            msg = data.msg || msg;
         } catch (_) {}
         if (statusText) statusText.textContent = msg;
         if (genHint) genHint.innerHTML = `<span style="color:#cf222e;">⚠ ${msg}</span>

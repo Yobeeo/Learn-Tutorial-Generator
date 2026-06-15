@@ -78,16 +78,12 @@ async def generate(request: Request, tutorial_id: str):
 
         index = load_index(tutorial_id)
         if index is None:
-            yield f"event: error\ndata: {json.dumps({'msg': '教程不存在'})}\n\n"
-            await asyncio.sleep(0.5)
-            yield "event: all_complete\ndata: {}\n\n"
+            yield f"event: gen_error\ndata: {json.dumps({'msg': '教程不存在'})}\n\n"
             return
 
         # Check API key
         if not config.LLM_API_KEY:
-            yield f"event: error\ndata: {json.dumps({'msg': '未配置 LLM API Key，请编辑 .env 文件添加 LLM_API_KEY'})}\n\n"
-            await asyncio.sleep(0.5)
-            yield "event: all_complete\ndata: {}\n\n"
+            yield f"event: gen_error\ndata: {json.dumps({'msg': '未配置 LLM API Key，请编辑 .env 文件添加 LLM_API_KEY'})}\n\n"
             return
 
         # Step 1: generate outline if not done
@@ -96,8 +92,8 @@ async def generate(request: Request, tutorial_id: str):
             try:
                 chapter_titles = await generate_outline(index)
             except Exception as e:
-                yield f"event: error\ndata: {json.dumps({'msg': f'大纲生成失败: {str(e)}'})}\n\n"
-                await asyncio.sleep(0.5)
+                yield f"event: gen_error\ndata: {json.dumps({'msg': f'大纲生成失败: {str(e)}'})}\n\n"
+                return
                 return
 
             index["chapters"] = [
@@ -132,7 +128,7 @@ async def generate(request: Request, tutorial_id: str):
             except Exception as e:
                 ch["status"] = "pending"
                 save_index(tutorial_id, index)
-                yield f"event: error\ndata: {json.dumps({'msg': f'第{i+1}章生成失败: {str(e)}'})}\n\n"
+                yield f"event: gen_error\ndata: {json.dumps({'msg': f'第{i+1}章生成失败: {str(e)}'})}\n\n"
                 continue
 
             ch["status"] = "completed"
