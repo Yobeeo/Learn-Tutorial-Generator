@@ -289,3 +289,23 @@ marked.setOptions({ breaks: false, gfm: true });
 function toggleSidebar() {
     document.querySelector('.sidebar').classList.toggle('open');
 }
+
+// ---- Auto-init: called immediately when app.js loads (defer ensures DOM is ready) ----
+(function() {
+    try {
+        if (document.getElementById('tutorial-page')) {
+            initTutorialPage();
+        }
+    } catch (e) {
+        // Show error visibly on page
+        var diag = document.getElementById('js-diag');
+        if (diag) {
+            diag.textContent = '⬤ JS 错误: ' + e.message;
+            diag.style.color = '#cf222e';
+        }
+        var log = document.getElementById('gen-log-body');
+        if (log) {
+            log.innerHTML = '<div class="log-line"><span class="log-error">FATAL: ' + e.message + '</span></div>';
+        }
+    }
+})();
