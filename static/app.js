@@ -143,12 +143,25 @@ function setGenPhase(phase) {
 
 // ---- SSE ----
 let genFinished = false;
+let genEventCount = 0;
+
+function genLog(msg, cls) {
+    cls = cls || 'info';
+    const body = document.getElementById('gen-log-body');
+    if (!body) return;
+    const now = new Date();
+    const time = now.toTimeString().slice(0, 8);
+    const line = document.createElement('div');
+    line.className = 'log-line';
+    line.innerHTML = `<span class="log-time">${time}</span><span class="log-${cls}">${msg}</span>`;
+    body.appendChild(line);
+    body.scrollTop = body.scrollHeight;
+}
 
 function startSSE() {
     const tutorialId = document.getElementById('tutorial-page').dataset.tutorialId;
     const totalChapters = parseInt(document.getElementById('tutorial-page').dataset.totalChapters) || 0;
 
-    // Show generation card if on fresh tutorial
     const genCard = document.getElementById('generation-card');
     const genFill = document.getElementById('gen-progress-fill');
     const statusText = document.getElementById('status-text');
@@ -157,33 +170,42 @@ function startSSE() {
 
     if (genCard) startTimer();
     genFinished = false;
+    genEventCount = 0;
 
+    genLog('正在建立 SSE 连接…', 'info');
     const evtSource = new EventSource(`/api/tutorial/${tutorialId}/generate`);
 
+    evtSource.onopen = () => {
+        genLog('SSE 连接已建立，等待服务端事件…', 'info');
+    };
+
     evtSource.addEventListener('outline_start', () => {
+        genEventCount++;
+        genLog('收到: outline_start — 开始规划学习大纲', 'event');
         if (statusText) statusText.textContent = '正在分析你的需求，设计最优学习路径…';
         setGenPhase('outline');
-        // Bump progress bar to show activity immediately
         if (genFill) genFill.style.width = '3%';
         if (progressFill) progressFill.style.width = '3%';
     });
 
     evtSource.addEventListener('outline_complete', (e) => {
+        genEventCount++;
         const data = JSON.parse(e.data);
+        genLog(`收到: outline_complete — 已规划 ${data.chapters.length} 章`, 'event');
         if (statusText) statusText.textContent = `已规划 ${data.chapters.length} 章，开始搜集资料并逐章撰写…`;
         if (genFill) genFill.style.width = '5%';
-        // Update total for progress calculation
         document.getElementById('tutorial-page').dataset.totalChapters = data.chapters.length;
         setGenPhase('search');
-        // Reload to show sidebar
+        genLog('1.5s 后将刷新页面以加载章节导航…', 'warn');
         setTimeout(() => location.reload(), 1500);
     });
 
     evtSource.addEventListener('chapter_start', (e) => {
+        genEventCount++;
         const data = JSON.parse(e.data);
+        genLog(`收到: chapter_start — 第${data.chapter}/${data.total}章：${data.title}`, 'event');
         if (statusText) statusText.textContent = `正在撰写第 ${data.chapter}/${data.total} 章：${data.title}…`;
         setGenPhase('writing');
-        // Estimate progress: outline (5%) + chapter writing (90%) + finalize (5%)
         const chapterPct = Math.round(5 + (data.chapter / data.total) * 90);
         if (genFill) genFill.style.width = chapterPct + '%';
         if (progressFill) progressFill.style.width = chapterPct + '%';
@@ -191,20 +213,25 @@ function startSSE() {
     });
 
     evtSource.addEventListener('content_delta', () => {
-        // Content deltas arrive — no UI change needed, writer is working
+        genEventCount++;
+        if (genEventCount % 20 === 1) {
+            genLog(`收到: content_delta × ${genEventCount} (写作中…)`, 'info');
+        }
         if (genHint) genHint.textContent = 'AI 正在逐段撰写中…';
     });
 
     evtSource.addEventListener('chapter_complete', (e) => {
+        genEventCount++;
         const data = JSON.parse(e.data);
-        const chNum = data.chapter;
-        updateSidebarStatus(chNum, 'completed');
-        if (genHint) genHint.textContent = `第 ${chNum} 章已完成，继续下一章…`;
+        genLog(`收到: chapter_complete — 第${data.chapter}章已写入文件`, 'event');
+        updateSidebarStatus(data.chapter, 'completed');
+        if (genHint) genHint.textContent = `第 ${data.chapter} 章已完成，继续下一章…`;
     });
 
     evtSource.addEventListener('all_complete', () => {
-        if (genFinished) return;  // error already occurred, don't reload
+        if (genFinished) return;
         genFinished = true;
+        genLog('收到: all_complete — 全部章节生成完毕！', 'event');
         stopTimer();
         setGenPhase('done');
         if (statusText) statusText.textContent = '全部章节生成完毕！点击左侧章节开始学习。';
@@ -212,29 +239,32 @@ function startSSE() {
         if (progressFill) progressFill.style.width = '100%';
         if (genHint) genHint.textContent = '教程已就绪，祝学习愉快！';
         evtSource.close();
+        genLog('2s 后自动刷新页面…', 'warn');
         setTimeout(() => location.reload(), 2000);
     });
 
     evtSource.addEventListener('gen_error', (e) => {
         genFinished = true;
         stopTimer();
-        let msg = '生成过程中出现错误。';
-        try {
-            const data = JSON.parse(e.data);
-            msg = data.msg || msg;
-        } catch (_) {}
-        if (statusText) statusText.textContent = msg;
-        if (genHint) genHint.innerHTML = `<span style="color:#cf222e;">⚠ ${msg}</span>
+        const data = JSON.parse(e.data);
+        genLog(`错误: ${data.msg}`, 'error');
+        if (statusText) statusText.textContent = data.msg;
+        if (genHint) genHint.innerHTML = `<span style="color:#cf222e;">⚠ ${data.msg}</span>
             <br><br>可能的原因：未配置 API Key 或 API 调用失败。
             <br>请检查 <code>.env</code> 文件中的 <code>LLM_API_KEY</code> 是否正确配置。`;
         if (genFill) { genFill.style.width = '100%'; genFill.style.background = '#cf222e'; }
         evtSource.close();
+        genLog('SSE 连接已关闭（出错）', 'error');
     });
 
     evtSource.onerror = () => {
         if (genFinished) return;
         if (evtSource.readyState === EventSource.CLOSED) {
+            genLog('SSE 连接断开 (readyState=CLOSED)', 'error');
             stopTimer();
+            if (genEventCount === 0) {
+                genLog('未收到任何事件 — 可能服务端异常或 API 调用超时', 'error');
+            }
             if (statusText) statusText.textContent = '与服务器连接中断，请检查服务是否在运行。';
             if (genHint) genHint.innerHTML = '<span style="color:#cf222e;">无法连接到生成服务，请确认服务已启动。</span>';
         }

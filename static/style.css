@@ -363,3 +363,42 @@ body {
     content: " ⏳";
     animation: gen-pulse 1.5s infinite;
 }
+
+/* ---- Generation Log Console ---- */
+.gen-log {
+    margin-top: 1.5rem;
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    overflow: hidden;
+    text-align: left;
+}
+.gen-log-header {
+    background: #f6f8fa;
+    padding: 0.4rem 0.8rem;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #656d76;
+    border-bottom: 1px solid var(--color-border);
+}
+.gen-log-body {
+    background: #0d1117;
+    color: #c9d1d9;
+    font-family: "SF Mono", "Fira Code", "Consolas", monospace;
+    font-size: 0.78rem;
+    line-height: 1.5;
+    padding: 0.6rem 0.8rem;
+    max-height: 300px;
+    overflow-y: auto;
+}
+.gen-log-body .log-line {
+    padding: 0.15rem 0;
+    border-bottom: 1px solid #21262d;
+}
+.gen-log-body .log-time {
+    color: #58a6ff;
+    margin-right: 0.5rem;
+}
+.gen-log-body .log-info { color: #7ee787; }
+.gen-log-body .log-warn { color: #d2991d; }
+.gen-log-body .log-error { color: #f85149; }
+.gen-log-body .log-event { color: #a371f7; }
