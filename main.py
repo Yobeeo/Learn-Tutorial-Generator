@@ -1,4 +1,3 @@
-import json
 from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, StreamingResponse
@@ -47,8 +46,11 @@ async def get_chapter_content(tutorial_id: str, chapter_file: str):
 @app.post("/api/tutorial")
 async def create_tutorial(request: Request):
     data = await request.json()
+    topic = data.get("topic", "")
+    if not topic:
+        return {"error": "topic is required"}, 400
     from server.storage import create_tutorial_dir
-    tutorial_id = data["topic"].lower().replace(" ", "-").replace("/", "-")
+    tutorial_id = topic.lower().replace(" ", "-").replace("/", "-")
     create_tutorial_dir(tutorial_id, data)
     return {"tutorial_id": tutorial_id}
 
