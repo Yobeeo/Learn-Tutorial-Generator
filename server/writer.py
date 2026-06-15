@@ -1,5 +1,6 @@
 """教程撰写器：逐章生成教科书级教程内容"""
 
+import re
 from server.llm import chat, stream_chat
 from server.search import search_and_fetch
 
@@ -95,16 +96,22 @@ A: [简短解答]
 - 用户偏好 {learning_style}：如"先理解原理"则知识讲解在前、代码在后；"先跑起来"则代码在前
 - 用户想做 {project_idea}，如果章节内容相关，用这个项目做示例
 - 根据每天 {hours_per_day} 小时的学习时间控制每章长度
-- 使用中文撰写教程内容"""
+- 使用中文撰写教程内容
+
+## ⚠️ 反重复规则（极其重要）
+- 读者已经按照顺序学完了前面所有章节！绝对不要重复前面章节已经详细讲解过的概念！
+- 如果本章需要引用前面章节的知识，只需简要提及 + 标注"详见第X章"，不要重新解释
+- 尽量避免重复，不要有过多和之前的章节重复的内容
+- 本章是教程的新内容，专注本章独有的知识点"""
 
 
 async def generate_chapter(index: dict, chapter: dict):
     """
     逐章生成教程内容。
-    这是一个异步生成器，yield 文本片段（用于 SSE 流式推送）。
-    同时将完整内容写入本地文件。
+    异步生成器，yield 文本片段用于 SSE 流式推送。
+    完成后写入本地文件。
     """
-    from server.storage import save_chapter
+    from server.storage import save_chapter, load_chapter
 
     ui = index["user_input"]
     topic = ui.get("topic", "")
@@ -124,7 +131,6 @@ async def generate_chapter(index: dict, chapter: dict):
             pass
     sources = sources[:5]
 
-    # 构造 sources 文本
     sources_text = ""
     if sources:
         sources_text = "\n\n---\n\n".join(
@@ -132,11 +138,12 @@ async def generate_chapter(index: dict, chapter: dict):
             for s in sources
         )
 
-    # 获取前后章节信息
+    # 构建前面章节的已学内容摘要
+    previous_context = _build_previous_context(index, chapter)
+
     prev_title = _get_prev_chapter_title(index, chapter)
     next_title = _get_next_chapter_title(index, chapter)
 
-    # 构建 prompt
     system = WRITER_SYSTEM.format(
         os=ui.get("os", "Unknown"),
         dev_tools=ui.get("dev_tools", "未知"),
@@ -153,6 +160,8 @@ async def generate_chapter(index: dict, chapter: dict):
 - 前序章节：{prev_title or '无（这是第一章）'}
 - 后续章节：{next_title or '无（这是最后一章）'}
 
+{previous_context}
+
 ## 本章信息
 - 标题：{chapter_title}
 - 章节编号：第 {chapter_num} 章
@@ -163,7 +172,6 @@ async def generate_chapter(index: dict, chapter: dict):
 
 请直接输出本章教程的完整 Markdown 内容，从 "# 第{chapter_num}章：{chapter_title}" 开始。"""
 
-    # 流式生成
     content_parts = []
     async for chunk in stream_chat(
         [{"role": "user", "content": user_prompt}],
@@ -172,9 +180,61 @@ async def generate_chapter(index: dict, chapter: dict):
         content_parts.append(chunk)
         yield chunk
 
-    # 写入文件
     full_content = "".join(content_parts)
     save_chapter(index["id"], chapter["file"], full_content)
+
+
+def _build_previous_context(index: dict, chapter: dict) -> str:
+    """构建前面章节的已学内容摘要，帮助 LLM 避免重复"""
+    from server.storage import load_chapter
+
+    chapters = index["chapters"]
+    current_idx = chapters.index(chapter)
+    if current_idx == 0:
+        return ""
+
+    summaries = []
+    for i, ch in enumerate(chapters[:current_idx]):
+        if ch.get("status") != "completed":
+            continue
+        content = load_chapter(index["id"], ch["file"])
+        if not content:
+            summaries.append(f"- 第{i+1}章《{ch['title']}》：内容待提取")
+            continue
+        # 提取"本章小结"部分
+        summary = _extract_section(content, "本章小结")
+        if not summary:
+            # fallback: 取开头 300 字
+            summary = content[:300].replace("#", "").strip()
+        summaries.append(f"### 第{i+1}章《{ch['title']}》已学内容：\n{summary}")
+
+    if not summaries:
+        return ""
+
+    return "## ⚠️ 读者已学内容（不要重复以下知识点！）\n\n" + "\n\n".join(summaries)
+
+
+def _extract_section(content: str, section_name: str) -> str:
+    """从 Markdown 中提取指定章节的内容，从 ## section_name 到下一个同级 ## 标题"""
+    pattern = rf'^##\s+{re.escape(section_name)}\s*$'
+    lines = content.split("\n")
+    start = -1
+    for i, line in enumerate(lines):
+        if re.match(pattern, line.strip()):
+            start = i + 1
+            break
+    if start < 0:
+        return ""
+    # 收集直到遇到下一个同级 ## 标题
+    result = []
+    for line in lines[start:]:
+        if re.match(r'^##\s+\S', line.strip()):
+            break  # 下一个同级标题，停止
+        result.append(line)
+    text = "\n".join(result).strip()
+    if len(text) > 500:
+        text = text[:500] + "..."
+    return text
 
 
 async def _gen_search_queries(topic: str, chapter_title: str) -> list[str]:
