@@ -33,8 +33,8 @@ description: "审查生成的编程教程质量。检查代码可运行性、跨
 在读文件之前，先运行以下 grep 命令快速定位潜在问题：
 
 ```bash
-# 找出所有跨章节引用
-grep -n "详见第\d章\|第\d章会讲\|第\d章学过" tutorials/{id}/chapter-*.md
+# 找出所有跨章节引用（含各种常见变体）
+grep -n "详见第\s*\d\+章\|第\s*\d\+章会讲\|第\s*\d\+章学过" tutorials/{id}/chapter-*.md
 
 # 找出所有 bind_tools 位置（检查是否有对应的 ToolNode）
 grep -n "bind_tools\|ToolNode" tutorials/{id}/chapter-*.md
@@ -42,13 +42,14 @@ grep -n "bind_tools\|ToolNode" tutorials/{id}/chapter-*.md
 # 找出所有 interrupt() 位置（检查是否配了 Checkpointer）
 grep -n "interrupt()" tutorials/{id}/chapter-*.md
 
-# 找出所有 import 但可能未使用的可疑情况
+# 找出所有 import（快速浏览是否有多余或缺失）
 grep -n "^from\|^import" tutorials/{id}/chapter-*.md
 
-# 检查章节结构完整性（每章应有的 ## 标题数量）
+# 检查章节结构完整性（每章应有的 ## 标题数量，通常 10 个左右）
 grep -c "^## " tutorials/{id}/chapter-*.md
 ```
 
+如果是单章审查，把 `chapter-*.md` 换成具体的文件名。
 这些命令的输出直接告诉你去哪里看、查什么——不用盲目通读全部文件。
 
 ### Step 3: 逐维度审查
@@ -194,7 +195,7 @@ python -c "import ast; ast.parse(open('snippet.py').read()); print('OK')"
 | 指标 | 数值 |
 |------|------|
 | 总代码块数 | N |
-| 可运行代码块 | N/M |
+| 语法正确代码块 | N/M |
 | 跨章引用总数 | N |
 | 错误引用 | N |
 | 内容重复片段 | N |
@@ -214,6 +215,14 @@ python -c "import ast; ast.parse(open('snippet.py').read()); print('OK')"
 | **总分** | **N/40** | |
 
 评分标准：5=优秀无问题，4=少量小问题，3=有明显不足，2=有严重缺陷，1=基本不达标。
+
+**分数解读**（全教程 /40）：
+- 36-40：优秀，可直接使用
+- 28-35：良好，少量修复后可用
+- 20-27：需要较大改进
+- < 20：需要重写多个章节
+
+单章模式满分 /20（仅维度 1,6,7,8），解读标准按比例折算。
 
 ### ✅ 总体评价
 
@@ -252,4 +261,5 @@ python -c "import ast; ast.parse(open('snippet.py').read()); print('OK')"
 1. 只对该章执行维度 1（代码可运行性）、维度 6（结构完整性）、维度 7（练习质量）、维度 8（语言难度）
 2. 维度 2（跨章引用）只检查引用指向的章节是否存在
 3. 维度 3-5 跳过（需要全局上下文）
-4. 评分卡只计算适用的维度（/20 分而非 /40 分）
+4. 输出格式中只列出适用的 4 个维度，评分卡总分 /20
+5. Step 2.5 的 grep 命令中把 `chapter-*.md` 换成具体文件名
