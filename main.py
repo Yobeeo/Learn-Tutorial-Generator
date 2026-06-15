@@ -16,7 +16,7 @@ app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 
 @app.get("/", response_class=HTMLResponse)
 async def home(request: Request):
-    return templates.TemplateResponse("index.html", {"request": request})
+    return templates.TemplateResponse(request, "index.html")
 
 
 @app.get("/tutorial/{tutorial_id}", response_class=HTMLResponse)
@@ -26,8 +26,9 @@ async def tutorial_page(request: Request, tutorial_id: str):
     if index is None:
         return HTMLResponse("<h1>教程不存在</h1><p>该教程可能已被删除。</p><a href='/'>返回首页</a>", status_code=404)
     return templates.TemplateResponse(
+        request,
         "tutorial.html",
-        {"request": request, "tutorial_id": tutorial_id, "index": index}
+        {"tutorial_id": tutorial_id, "index": index}
     )
 
 
