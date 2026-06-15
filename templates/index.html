@@ -1,119 +1,41 @@
 {% extends "base.html" %}
-{% block title %}新建教程 — 学习教程生成器{% endblock %}
+{% block title %}教程列表 — 学习教程阅读器{% endblock %}
 {% block content %}
-<div class="wizard-container" id="wizard">
-    {% if not configured %}
-    <div class="config-warning">
-        <strong>⚠ 尚未配置 API Key</strong>
-        <p>教程生成需要 AI 模型支持。请在项目根目录创建 <code>.env</code> 文件，填入你的 API Key 后重启服务：</p>
-        <pre>LLM_PROVIDER=deepseek
-LLM_API_KEY=你的API密钥
-LLM_BASE_URL=https://api.deepseek.com
-LLM_MODEL=deepseek-chat</pre>
-        <p>支持 Anthropic / DeepSeek / OpenAI / 任意 OpenAI 兼容 API。</p>
+<div class="home-container">
+    <h1>📚 我的教程</h1>
+    <p class="home-hint">教程由 <code>/learn</code> Skill 生成，在这里阅读。</p>
+
+    {% if tutorials %}
+    <div class="tutorial-list">
+        {% for t in tutorials %}
+        <a href="/tutorial/{{ t.id }}" class="tutorial-card">
+            <div class="tutorial-card-header">
+                <span class="tutorial-card-icon">📖</span>
+                <div>
+                    <h2>{{ t.title }}</h2>
+                    <p class="tutorial-card-meta">
+                        {{ t.created_at[:10] if t.created_at else '未知日期' }}
+                        &nbsp;·&nbsp;
+                        {{ t.completed_chapters }}/{{ t.total_chapters }} 章已完成
+                        {% if t.completed_chapters == t.total_chapters and t.total_chapters > 0 %}
+                        &nbsp;✅ 全部完成
+                        {% elif t.completed_chapters > 0 %}
+                        &nbsp;🔄 生成中
+                        {% endif %}
+                    </p>
+                </div>
+            </div>
+            <div class="tutorial-card-progress">
+                <div class="tutorial-card-fill" style="width: {{ (t.completed_chapters / t.total_chapters * 100)|round if t.total_chapters else 0 }}%"></div>
+            </div>
+        </a>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <p>还没有教程。</p>
+        <p>在对话中输入 <code>/learn</code> 开始生成你的第一个教程。</p>
     </div>
     {% endif %}
-
-    <div class="wizard-steps">
-        <span class="dot active" data-step="1"></span>
-        <span class="dot" data-step="2"></span>
-        <span class="dot" data-step="3"></span>
-        <span class="dot" data-step="4"></span>
-        <span class="dot" data-step="5"></span>
-        <span class="dot" data-step="6"></span>
-        <span class="dot" data-step="7"></span>
-    </div>
-
-    <div class="wizard-card" id="wizard-card">
-        <!-- Step 1 -->
-        <div class="step" data-step="1" style="display:block">
-            <h2>你想学什么？</h2>
-            <p class="hint">比如：Python FastAPI、React 前端、机器学习入门、Docker 容器化...</p>
-            <input type="text" id="topic" placeholder="输入你想学的知识或技能" autofocus>
-            <button class="btn" onclick="nextStep(1, {topic: getVal('topic')})">继续 →</button>
-        </div>
-
-        <!-- Step 2 -->
-        <div class="step" data-step="2" style="display:none">
-            <h2>为什么想学？</h2>
-            <p class="hint">比如：工作需要、想转行、兴趣探索、学校课程要求...<br>这会帮助我更好地定制教程中的示例和项目方向。</p>
-            <textarea id="why" placeholder="选填，但告诉我原因能让教程更贴合你的场景"></textarea>
-            <button class="btn" onclick="nextStep(2, {why_learning: getVal('why')})">继续 →</button>
-            <button class="btn skip" onclick="nextStep(2, {why_learning: ''})">跳过</button>
-        </div>
-
-        <!-- Step 3 -->
-        <div class="step" data-step="3" style="display:none">
-            <h2>你现在什么水平？</h2>
-            <select id="level">
-                <option value="absolute_beginner">从没用过命令行 — 完全零基础</option>
-                <option value="some_coding">会写点代码但不熟 — 学过基础语法但没做过完整项目</option>
-                <option value="one_language" selected>熟悉至少一门语言 — 能独立写小项目</option>
-                <option value="experienced">做过项目，想学新技术栈 — 有开发经验</option>
-                <option value="expert">有多年经验，想深入某个方向 — 专家级</option>
-            </select>
-            <button class="btn" onclick="nextStep(3, {level: getVal('level')})">继续 →</button>
-        </div>
-
-        <!-- Step 4 -->
-        <div class="step" data-step="4" style="display:none">
-            <h2>想学到什么程度？</h2>
-            <p class="hint">描述你学成后想做的事情，越具体越好。<br>比如："用 FastAPI 写一个带用户认证和数据库的 Todo API，部署到服务器上"</p>
-            <textarea id="goal" placeholder="我学成后想..."></textarea>
-            <button class="btn" onclick="nextStep(4, {goal: getVal('goal')})">继续 →</button>
-        </div>
-
-        <!-- Step 5 -->
-        <div class="step" data-step="5" style="display:none">
-            <h2>你的开发环境？</h2>
-            <select id="os">
-                <option value="macOS">macOS</option>
-                <option value="Windows" selected>Windows</option>
-                <option value="Linux">Linux</option>
-            </select>
-            <p class="hint" style="margin-top:1rem">开发工具情况：</p>
-            <select id="dev_tools">
-                <option value="none">还没装任何东西</option>
-                <option value="has_runtime">装了 Python/Node 但没配编辑器</option>
-                <option value="has_full_env" selected>有完整的开发环境（IDE + 编译器 + Git）</option>
-            </select>
-            <button class="btn" onclick="nextStep(5, {os: getVal('os'), dev_tools: getVal('dev_tools')})">继续 →</button>
-        </div>
-
-        <!-- Step 6 -->
-        <div class="step" data-step="6" style="display:none">
-            <h2>你的学习习惯？</h2>
-            <p class="hint">每天可用时间：</p>
-            <select id="hours_per_day">
-                <option value="0.5">不到 30 分钟</option>
-                <option value="1" selected>30 分钟 - 1 小时</option>
-                <option value="2">1 - 2 小时</option>
-                <option value="3">2 小时以上</option>
-            </select>
-            <p class="hint" style="margin-top:1rem">偏好学习方式：</p>
-            <select id="learning_style">
-                <option value="understand_first">喜欢先理解原理再看代码</option>
-                <option value="practice_first" selected>喜欢先跑起来再看原理</option>
-                <option value="follow_along">无所谓，跟着节奏走</option>
-            </select>
-            <button class="btn" onclick="nextStep(6, {hours_per_day: getVal('hours_per_day'), learning_style: getVal('learning_style')})">继续 →</button>
-        </div>
-
-        <!-- Step 7 -->
-        <div class="step" data-step="7" style="display:none">
-            <h2>有特别想做的项目吗？</h2>
-            <p class="hint">比如：用 React 写一个个人博客、用 Python 写个股票分析脚本...</p>
-            <textarea id="project_idea" placeholder="选填，如果有，教程中的练习会围绕这个方向设计"></textarea>
-            <button class="btn" onclick="nextStep(7, {project_idea: getVal('project_idea')})">继续 →</button>
-            <button class="btn skip" onclick="nextStep(7, {project_idea: ''})">跳过</button>
-        </div>
-
-        <!-- Summary -->
-        <div class="step" data-step="summary" style="display:none">
-            <h2>确认信息</h2>
-            <div id="summary-content"></div>
-            <button class="btn" onclick="submitWizard()">开始生成教程！</button>
-        </div>
-    </div>
 </div>
 {% endblock %}

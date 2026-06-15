@@ -1,9 +1,7 @@
 {% extends "base.html" %}
-{% block title %}{{ index.title }} — 学习教程生成器{% endblock %}
+{% block title %}{{ index.title or '教程' }} — 学习教程阅读器{% endblock %}
 {% block content %}
-<div id="tutorial-page"
-     data-tutorial-id="{{ tutorial_id }}"
-     data-total-chapters="{{ index.chapters|length }}">
+<div id="tutorial-page" data-tutorial-id="{{ tutorial_id }}">
 <div class="tutorial-layout">
     <button class="menu-toggle" onclick="toggleSidebar()">☰</button>
 
@@ -20,17 +18,12 @@
                    onclick="return loadChapter('{{ tutorial_id }}', '{{ ch.file }}', this)">
                     <span class="status-icon">
                         {% if ch.status == 'completed' %}✅
-                        {% elif ch.status == 'generating' %}🔄
-                        {% elif ch.status == 'failed' %}❌
+                        {% elif ch.status == 'writing' %}🔄
                         {% else %}⬜{% endif %}
                     </span>
                     <span class="chapter-title">第{{ loop.index }}章：{{ ch.title }}</span>
                     <span class="status-badge status-{{ ch.status }}">
-                        {% if ch.status == 'completed' %}可阅读
-                        {% elif ch.status == 'generating' %}生成中
-                        {% elif ch.status == 'failed' %}失败
-                        {% else %}待生成
-                        {% endif %}
+                        {{ '可阅读' if ch.status == 'completed' else '待生成' }}
                     </span>
                 </a>
             </li>
@@ -38,12 +31,11 @@
         </ol>
 
         {% if index.glossary %}
-        <h3 style="margin-top:1.5rem;">📝 术语表</h3>
-        <ul style="list-style:none;padding:0;font-size:0.85rem;">
+        <h3 style="margin-top:1.5rem">📝 术语表</h3>
+        <ul class="glossary-list">
             {% for g in index.glossary %}
-            <li style="margin-bottom:0.3rem;">
+            <li>
                 <strong>{{ g.term }}</strong>：{{ g.definition }}
-                <a href="#" onclick="return loadChapter('{{ tutorial_id }}', '{{ g.chapter }}', this)" style="font-size:0.8rem;color:var(--color-accent);">出处</a>
             </li>
             {% endfor %}
         </ul>
@@ -52,49 +44,19 @@
 
     <div class="content-area">
         <div id="chapter-content">
-            {% if not index.chapters or index.chapters[0].status == 'pending' %}
-            <div class="generation-card" id="generation-card">
-                <div class="generation-header">
-                    <h2>正在生成你的专属教程</h2>
-                    <p id="status-text">正在规划学习路径…</p>
-                </div>
-                <div class="generation-progress" id="gen-progress-bar">
-                    <div class="gen-progress-fill" id="gen-progress-fill"></div>
-                </div>
-                <div class="generation-stats">
-                    <span id="gen-phase">准备中</span>
-                    <span id="gen-timer">0:00</span>
-                </div>
-                <div class="generation-steps" id="gen-steps">
-                    <div class="gen-step active" data-gen-step="outline">📋 规划学习路径</div>
-                    <div class="gen-step" data-gen-step="search">🔍 搜集学习资料</div>
-                    <div class="gen-step" data-gen-step="writing">✍️ 逐章撰写教程</div>
-                    <div class="gen-step" data-gen-step="done">✅ 生成完毕</div>
-                </div>
-                <p class="generation-hint" id="gen-hint">请耐心等待，每章大约需要 30-60 秒</p>
-                <p id="js-diag" style="font-size:0.75rem;color:#cf222e;margin-top:0.5rem;">
-                    ⬤ JS 尚未执行 — 如果持续显示此信息，请按 Ctrl+Shift+R 强制刷新
-                </p>
-                <div class="gen-log" id="gen-log">
-                    <div class="gen-log-header">📋 运行日志</div>
-                    <div class="gen-log-body" id="gen-log-body"></div>
-                </div>
+            <div class="empty-state">
+                <p>👈 选择左侧章节开始阅读</p>
             </div>
-            {% else %}
-            <p>选择左侧章节开始阅读 👈</p>
-            {% endif %}
-        </div>
-
-        <div class="chapter-nav">
-            <span id="prev-chapter"></span>
-            <span id="next-chapter"></span>
         </div>
     </div>
 </div>
 
+{% if index.chapters %}
 <div class="progress-bar">
-    <div class="fill" id="progress-fill" style="width: {{ (index.chapters|selectattr('status', 'equalto', 'completed')|list|length / index.chapters|length * 100)|round if index.chapters else 0 }}%"></div>
+    {% set done = index.chapters | selectattr('status', 'equalto', 'completed') | list | length %}
+    {% set total = index.chapters | length %}
+    <div class="fill" id="progress-fill" style="width: {{ (done / total * 100)|round if total else 0 }}%"></div>
 </div>
+{% endif %}
 </div>
-
 {% endblock %}
