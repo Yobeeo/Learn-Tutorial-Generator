@@ -16,7 +16,11 @@ app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 
 @app.get("/", response_class=HTMLResponse)
 async def home(request: Request):
-    return templates.TemplateResponse(request, "index.html")
+    return templates.TemplateResponse(
+        request,
+        "index.html",
+        {"configured": config.is_configured()}
+    )
 
 
 @app.get("/tutorial/{tutorial_id}", response_class=HTMLResponse)

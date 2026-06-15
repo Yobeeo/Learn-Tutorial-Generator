@@ -10,3 +10,8 @@ LLM_MODEL = os.getenv("LLM_MODEL", "deepseek-chat")
 TUTORIALS_DIR = os.getenv("TUTORIALS_DIR", "./tutorials")
 HOST = os.getenv("HOST", "127.0.0.1")
 PORT = int(os.getenv("PORT", "8000"))
+
+
+def is_configured() -> bool:
+    """检查是否已配置 API Key"""
+    return bool(LLM_API_KEY)

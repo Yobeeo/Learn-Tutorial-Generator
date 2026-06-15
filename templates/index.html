@@ -2,6 +2,18 @@
 {% block title %}新建教程 — 学习教程生成器{% endblock %}
 {% block content %}
 <div class="wizard-container" id="wizard">
+    {% if not configured %}
+    <div class="config-warning">
+        <strong>⚠ 尚未配置 API Key</strong>
+        <p>教程生成需要 AI 模型支持。请在项目根目录创建 <code>.env</code> 文件，填入你的 API Key 后重启服务：</p>
+        <pre>LLM_PROVIDER=deepseek
+LLM_API_KEY=你的API密钥
+LLM_BASE_URL=https://api.deepseek.com
+LLM_MODEL=deepseek-chat</pre>
+        <p>支持 Anthropic / DeepSeek / OpenAI / 任意 OpenAI 兼容 API。</p>
+    </div>
+    {% endif %}
+
     <div class="wizard-steps">
         <span class="dot active" data-step="1"></span>
         <span class="dot" data-step="2"></span>
