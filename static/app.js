@@ -142,6 +142,8 @@ function setGenPhase(phase) {
 }
 
 // ---- SSE ----
+let genFinished = false;
+
 function startSSE() {
     const tutorialId = document.getElementById('tutorial-page').dataset.tutorialId;
     const totalChapters = parseInt(document.getElementById('tutorial-page').dataset.totalChapters) || 0;
@@ -154,6 +156,7 @@ function startSSE() {
     const progressFill = document.getElementById('progress-fill');
 
     if (genCard) startTimer();
+    genFinished = false;
 
     const evtSource = new EventSource(`/api/tutorial/${tutorialId}/generate`);
 
@@ -197,6 +200,7 @@ function startSSE() {
     });
 
     evtSource.addEventListener('all_complete', () => {
+        genFinished = true;
         stopTimer();
         setGenPhase('done');
         if (statusText) statusText.textContent = '全部章节生成完毕！点击左侧章节开始学习。';
@@ -208,11 +212,14 @@ function startSSE() {
     });
 
     evtSource.addEventListener('error', (e) => {
+        genFinished = true;
         stopTimer();
         let msg = '生成过程中出现错误。';
         try {
-            const data = JSON.parse(e.data);
-            msg = data.msg || msg;
+            if (e.data) {
+                const data = JSON.parse(e.data);
+                msg = data.msg || msg;
+            }
         } catch (_) {}
         if (statusText) statusText.textContent = msg;
         if (genHint) genHint.innerHTML = `<span style="color:#cf222e;">⚠ ${msg}</span>
@@ -223,11 +230,11 @@ function startSSE() {
     });
 
     evtSource.onerror = () => {
-        // SSE connection itself failed (network error, server down)
+        if (genFinished) return;
         if (evtSource.readyState === EventSource.CLOSED) {
             stopTimer();
-            if (statusText) statusText.textContent = '与服务器连接中断。';
-            if (genHint) genHint.innerHTML = '<span style="color:#cf222e;">服务器连接失败，请检查服务是否在运行。</span>';
+            if (statusText) statusText.textContent = '与服务器连接中断，请检查服务是否在运行。';
+            if (genHint) genHint.innerHTML = '<span style="color:#cf222e;">无法连接到生成服务，请确认服务已启动。</span>';
         }
     };
 }
