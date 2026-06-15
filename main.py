@@ -1,6 +1,6 @@
 from pathlib import Path
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, StreamingResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 import uvicorn
@@ -37,7 +37,7 @@ async def get_tutorial_data(tutorial_id: str):
     from server.storage import load_index
     index = load_index(tutorial_id)
     if index is None:
-        return {"error": "not found"}, 404
+        return JSONResponse({"error": "not found"}, status_code=404)
     return index
 
 
@@ -46,7 +46,7 @@ async def get_chapter_content(tutorial_id: str, chapter_file: str):
     from server.storage import load_chapter
     content = load_chapter(tutorial_id, chapter_file)
     if content is None:
-        return {"error": "not found"}, 404
+        return JSONResponse({"error": "not found"}, status_code=404)
     return {"content": content}
 
 
@@ -55,7 +55,7 @@ async def create_tutorial(request: Request):
     data = await request.json()
     topic = data.get("topic", "")
     if not topic:
-        return {"error": "topic is required"}, 400
+        return JSONResponse({"error": "topic is required"}, status_code=400)
     from server.storage import create_tutorial_dir
     tutorial_id = topic.lower().replace(" ", "-").replace("/", "-")
     create_tutorial_dir(tutorial_id, data)
@@ -64,8 +64,65 @@ async def create_tutorial(request: Request):
 
 @app.get("/api/tutorial/{tutorial_id}/generate")
 async def generate(request: Request, tutorial_id: str):
+    import json
+    from server.storage import load_index, save_index
+    from server.planner import generate_outline
+    from server.writer import generate_chapter
+
     async def event_stream():
-        yield "event: status\ndata: {\"msg\": \"Task 6 will implement this\"}\n\n"
+        index = load_index(tutorial_id)
+        if index is None:
+            yield f"event: error\ndata: {json.dumps({'msg': '教程不存在'})}\n\n"
+            return
+
+        # Step 1: generate outline if not done
+        if not index.get("chapters"):
+            yield "event: outline_start\ndata: {}\n\n"
+            try:
+                chapter_titles = await generate_outline(index)
+            except Exception as e:
+                yield f"event: error\ndata: {json.dumps({'msg': f'大纲生成失败: {str(e)}'})}\n\n"
+                return
+
+            index["chapters"] = [
+                {
+                    "file": f"chapter-{i+1:02d}.md",
+                    "title": t,
+                    "status": "pending",
+                    "glossary_terms": [],
+                    "prerequisites": [],
+                    "estimated_minutes": 0,
+                }
+                for i, t in enumerate(chapter_titles)
+            ]
+            index["current_chapter"] = 0
+            save_index(tutorial_id, index)
+            yield f"event: outline_complete\ndata: {json.dumps({'chapters': chapter_titles})}\n\n"
+
+        # Step 2: generate each pending chapter
+        for i, ch in enumerate(index["chapters"]):
+            if ch["status"] == "completed":
+                continue
+
+            ch["status"] = "generating"
+            index["current_chapter"] = i + 1
+            save_index(tutorial_id, index)
+
+            yield f"event: chapter_start\ndata: {json.dumps({'chapter': i+1, 'total': len(index['chapters']), 'title': ch['title']})}\n\n"
+
+            try:
+                async for delta in generate_chapter(index, ch):
+                    yield f"event: content_delta\ndata: {json.dumps({'text': delta})}\n\n"
+            except Exception as e:
+                ch["status"] = "pending"
+                save_index(tutorial_id, index)
+                yield f"event: error\ndata: {json.dumps({'msg': f'第{i+1}章生成失败: {str(e)}'})}\n\n"
+                continue
+
+            ch["status"] = "completed"
+            save_index(tutorial_id, index)
+            yield f"event: chapter_complete\ndata: {json.dumps({'chapter': i+1, 'file': ch['file']})}\n\n"
+
         yield "event: all_complete\ndata: {}\n\n"
 
     return StreamingResponse(event_stream(), media_type="text/event-stream")
