@@ -5,15 +5,16 @@ from server.llm import chat, stream_chat
 from server.search import search_and_fetch
 
 
-WRITER_SYSTEM = """你是一位资深编程教育作家，擅长撰写清晰易懂、循序渐进的编程教程。
+WRITER_SYSTEM = """你是一位资深编程教育作家，正在撰写一本连贯的教科书。读者从第1章开始，按顺序学完了前面的所有内容。
 
-你写的教程像一本优秀的教科书：
-- 从生活类比开始，让读者建立直觉
-- 逐步深入原理，每引入新概念都回答"为什么需要它"
-- 代码示例配有逐行解释，不是一整段扔出来
-- 在合适的地方穿插"思考一下"小块，促进主动学习
-- 标注常见的坑和最佳实践
-- 练习分三级：基础（照猫画虎）、进阶（综合前面知识）、挑战（开放探索）
+每一章只教一个明确的新知识点。你不需要担心读者"还不会什么"——前面的章节已经教过了。
+
+## 核心原则
+- 读者已经学会了前面所有章节的内容。你能引用、能基于它们扩展，但绝不能重新解释
+- 引用前面的概念时只说"详见第X章"，不展开
+- 代码示例假定读者已掌握前面章节的语法和模式，直接写，不需要重复基础
+- "扩展"部分在当前章范围内加深，不预告后面章节的内容——那是后面章节的工作
+- 每章的内容要做到非常细节，讲解越详细越好
 
 ## 章节必须包含以下结构
 
@@ -56,7 +57,7 @@ WRITER_SYSTEM = """你是一位资深编程教育作家，擅长撰写清晰易�
 
 ⚠️ **常见坑**：[初学者容易犯错的地方]
 
-### 扩展：[逐步加复杂度]
+### 扩展：[在本章范围内逐步加复杂度——不要预告后面章节的内容]
 [更复杂的示例]
 
 ## 试试看
@@ -92,36 +93,24 @@ A: [简短解答]
 
 ## 写作规则
 - 用户操作系统是 {os}，所有环境相关操作要适配该 OS
-- 用户开发工具状态是 {dev_tools}，如"还没装任何东西"则第1章要极其详细地讲安装
-- 用户偏好 {learning_style}：如"先理解原理"则知识讲解在前、代码在后；"先跑起来"则代码在前
+- 用户开发工具状态是 {dev_tools}
+- 用户偏好 {learning_style}
 - 用户想做 {project_idea}，如果章节内容相关，用这个项目做示例
-- 根据每天 {hours_per_day} 小时的学习时间控制每章长度
-- 使用中文撰写教程内容
-
-## ⚠️ 反重复规则（极其重要）
-- 读者已经按照顺序学完了前面所有章节！绝对不要重复前面章节已经详细讲解过的概念！
-- 如果本章需要引用前面章节的知识，只需简要提及 + 标注"详见第X章"，不要重新解释
-- 尽量避免重复，不要有过多和之前的章节重复的内容
-- 本章是教程的新内容，专注本章独有的知识点"""
+- 根据每天 {hours_per_day} 小时的学习时间控制每章篇幅
+- 使用中文撰写教程内容"""
 
 
 async def generate_chapter(index: dict, chapter: dict):
-    """
-    逐章生成教程内容。
-    异步生成器，yield 文本片段用于 SSE 流式推送。
-    完成后写入本地文件。
-    """
-    from server.storage import save_chapter, load_chapter
+    """逐章生成教程内容。异步生成器，yield 文本片段用于 SSE 流式推送。"""
+    from server.storage import save_chapter
 
     ui = index["user_input"]
     topic = ui.get("topic", "")
     chapter_num = index["chapters"].index(chapter) + 1
     chapter_title = chapter["title"]
 
-    # 生成搜索关键词
+    # 搜索资料
     search_queries = await _gen_search_queries(topic, chapter_title)
-
-    # 搜索并抓取资料
     sources = []
     for query in search_queries:
         try:
@@ -130,7 +119,6 @@ async def generate_chapter(index: dict, chapter: dict):
         except Exception:
             pass
     sources = sources[:5]
-
     sources_text = ""
     if sources:
         sources_text = "\n\n---\n\n".join(
@@ -138,11 +126,11 @@ async def generate_chapter(index: dict, chapter: dict):
             for s in sources
         )
 
-    # 构建前面章节的已学内容摘要
+    # 构建前序章节的详细上下文（禁用清单 + 能力描述 + 小结）
     previous_context = _build_previous_context(index, chapter)
 
-    prev_title = _get_prev_chapter_title(index, chapter)
-    next_title = _get_next_chapter_title(index, chapter)
+    # 构建后续章节清单（告诉 LLM 不要碰这些内容）
+    future_context = _build_future_scope(index, chapter)
 
     system = WRITER_SYSTEM.format(
         os=ui.get("os", "Unknown"),
@@ -152,22 +140,21 @@ async def generate_chapter(index: dict, chapter: dict):
         hours_per_day=ui.get("hours_per_day", 1),
     )
 
-    user_prompt = f"""请撰写教程的第 {chapter_num} 章。
+    user_prompt = f"""请撰写第 {chapter_num} 章。
 
 ## 教程信息
 - 主题：{topic}
 - 总章节数：{len(index['chapters'])}
-- 前序章节：{prev_title or '无（这是第一章）'}
-- 后续章节：{next_title or '无（这是最后一章）'}
 
 {previous_context}
 
+{future_context}
+
 ## 本章信息
 - 标题：{chapter_title}
-- 章节编号：第 {chapter_num} 章
+- 编号：第 {chapter_num} 章
 
-## 参考资料（请在写作时引用这些来源中的知识）
-
+## 参考资料
 {sources_text}
 
 请直接输出本章教程的完整 Markdown 内容，从 "# 第{chapter_num}章：{chapter_title}" 开始。"""
@@ -185,7 +172,12 @@ async def generate_chapter(index: dict, chapter: dict):
 
 
 def _build_previous_context(index: dict, chapter: dict) -> str:
-    """构建前面章节的已学内容摘要，帮助 LLM 避免重复"""
+    """
+    构建前序章节的完整上下文，包含三部分：
+    1. 已学概念禁用清单（告诉 LLM 不要重新解释什么）
+    2. 读者当前能力描述（读者已经能做什么）
+    3. 各章小结摘要
+    """
     from server.storage import load_chapter
 
     chapters = index["chapters"]
@@ -193,29 +185,117 @@ def _build_previous_context(index: dict, chapter: dict) -> str:
     if current_idx == 0:
         return ""
 
-    summaries = []
+    all_terms = []       # 所有已学关键术语
+    all_summaries = []   # 各章小结
+    capability = []      # 能力描述
+
     for i, ch in enumerate(chapters[:current_idx]):
         if ch.get("status") != "completed":
             continue
         content = load_chapter(index["id"], ch["file"])
         if not content:
-            summaries.append(f"- 第{i+1}章《{ch['title']}》：内容待提取")
             continue
-        # 提取"本章小结"部分
-        summary = _extract_section(content, "本章小结")
-        if not summary:
-            # fallback: 取开头 300 字
-            summary = content[:300].replace("#", "").strip()
-        summaries.append(f"### 第{i+1}章《{ch['title']}》已学内容：\n{summary}")
 
-    if not summaries:
+        # 提取关键术语
+        terms = _extract_terms(content)
+        all_terms.extend(terms)
+
+        # 提取本章小结
+        summary = _extract_section(content, "本章小结")
+        if summary:
+            all_summaries.append(f"第{i+1}章《{ch['title']}》小结：{summary}")
+        else:
+            all_summaries.append(f"第{i+1}章《{ch['title']}》：已完成")
+
+        # 提取本章目标（作为读者已有能力）
+        objectives = _extract_section(content, "本章目标")
+        if objectives:
+            capability.append(f"- {objectives[:200]}")
+
+    if not all_terms:
         return ""
 
-    return "## ⚠️ 读者已学内容（不要重复以下知识点！）\n\n" + "\n\n".join(summaries)
+    # 去重
+    unique_terms = list(dict.fromkeys(all_terms))
+    term_list = "、".join(unique_terms[:30])
+
+    parts = []
+    # ① 禁用清单
+    parts.append(f"""## ⚠️ 读者已掌握以下概念（绝对不要重新解释！）
+
+读者已经学过：{term_list}
+
+规则：
+- 这些概念只需简要提及并标注"详见第X章"，不要重新解释
+- 如果本章必须用到某个已学概念，直接使用即可，不要从头介绍
+- 你的工作是教【新知识】，不是复习""")
+
+    # ② 能力描述
+    if capability:
+        ability_text = "\n".join(capability[:5])
+        parts.append(f"""## 📋 读者的当前水平
+
+{ability_text}
+
+请基于此水平撰写本章，不要低估读者""")
+
+    # ③ 各章小结（最多传最近 3 章）
+    if all_summaries:
+        recent = all_summaries[-3:]
+        parts.append("## 📖 前序章节内容回顾\n\n" + "\n\n".join(recent))
+
+    return "\n\n".join(parts) + "\n"
+
+
+def _build_future_scope(index: dict, chapter: dict) -> str:
+    """构建后续章节清单，明确告知 LLM 不要讲这些内容"""
+    chapters = index["chapters"]
+    current_idx = chapters.index(chapter)
+    future = chapters[current_idx + 1:]
+
+    if not future:
+        return "## 📌 这是教程的最后一章，请做总结性结尾\n"
+
+    future_titles = [f"第{current_idx+2+i}章《{ch['title']}》" for i, ch in enumerate(future[:5])]
+    future_list = "、".join(future_titles)
+
+    return f"""## 🚫 范围限制
+
+后续章节将专门讲授：{future_list}
+
+规则：
+- 你的"扩展"部分和代码示例必须严格在本章主题范围内
+- 不要预告、不要提前演示、不要简要介绍后续章节的知识点
+- 如果你发现本章知识点和后续章节有交叉，只讲本章负责的部分
+- 可以在"下章预告"中简要提及下一章，但不要展开"""
+
+
+def _extract_terms(content: str) -> list[str]:
+    """从章节内容的关键术语表中提取术语列表"""
+    table_pattern = r'\| (.+?) \| .+? \|'
+    in_table = False
+    terms = []
+    for line in content.split("\n"):
+        stripped = line.strip()
+        if stripped.startswith("| 术语"):
+            in_table = True
+            continue
+        if in_table:
+            if stripped.startswith("|---"):
+                continue
+            if stripped.startswith("|") and "|" in stripped[1:]:
+                m = re.match(table_pattern, stripped)
+                if m:
+                    term = m.group(1).strip()
+                    if term and term != "术语":
+                        terms.append(term)
+            else:
+                in_table = False
+    return terms
 
 
 def _extract_section(content: str, section_name: str) -> str:
-    """从 Markdown 中提取指定章节的内容，从 ## section_name 到下一个同级 ## 标题"""
+    """从 Markdown 中提取指定章节的内容"""
     pattern = rf'^##\s+{re.escape(section_name)}\s*$'
     lines = content.split("\n")
     start = -1
@@ -225,11 +305,10 @@ def _extract_section(content: str, section_name: str) -> str:
             break
     if start < 0:
         return ""
-    # 收集直到遇到下一个同级 ## 标题
     result = []
     for line in lines[start:]:
         if re.match(r'^##\s+\S', line.strip()):
-            break  # 下一个同级标题，停止
+            break
         result.append(line)
     text = "\n".join(result).strip()
     if len(text) > 500:
@@ -238,7 +317,6 @@ def _extract_section(content: str, section_name: str) -> str:
 
 
 async def _gen_search_queries(topic: str, chapter_title: str) -> list[str]:
-    """生成针对本章的搜索关键词"""
     resp = await chat(
         [{"role": "user", "content": f"为撰写关于 '{topic}' 的章节 '{chapter_title}' 生成 3 个英文搜索关键词，每行一个，只输出关键词。"}],
     )
