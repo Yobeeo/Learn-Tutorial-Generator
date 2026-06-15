@@ -43,9 +43,25 @@
     <div class="content-area">
         <div id="chapter-content">
             {% if not index.chapters or index.chapters[0].status == 'pending' %}
-            <div class="wizard-card" style="text-align:center;">
-                <h2>正在生成教程...</h2>
-                <p id="status-text">正在规划学习路径</p>
+            <div class="generation-card" id="generation-card">
+                <div class="generation-header">
+                    <h2>正在生成你的专属教程</h2>
+                    <p id="status-text">正在规划学习路径…</p>
+                </div>
+                <div class="generation-progress" id="gen-progress-bar">
+                    <div class="gen-progress-fill" id="gen-progress-fill"></div>
+                </div>
+                <div class="generation-stats">
+                    <span id="gen-phase">准备中</span>
+                    <span id="gen-timer">0:00</span>
+                </div>
+                <div class="generation-steps" id="gen-steps">
+                    <div class="gen-step active" data-gen-step="outline">📋 规划学习路径</div>
+                    <div class="gen-step" data-gen-step="search">🔍 搜集学习资料</div>
+                    <div class="gen-step" data-gen-step="writing">✍️ 逐章撰写教程</div>
+                    <div class="gen-step" data-gen-step="done">✅ 生成完毕</div>
+                </div>
+                <p class="generation-hint" id="gen-hint">请耐心等待，每章大约需要 30-60 秒</p>
             </div>
             {% else %}
             <p>选择左侧章节开始阅读 👈</p>
@@ -60,7 +76,7 @@
 </div>
 
 <div class="progress-bar">
-    <div class="fill" style="width: {{ (index.chapters|selectattr('status', 'equalto', 'completed')|list|length / index.chapters|length * 100)|round if index.chapters else 0 }}%"></div>
+    <div class="fill" id="progress-fill" style="width: {{ (index.chapters|selectattr('status', 'equalto', 'completed')|list|length / index.chapters|length * 100)|round if index.chapters else 0 }}%"></div>
 </div>
 </div>
 

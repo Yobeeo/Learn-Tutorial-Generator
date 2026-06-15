@@ -102,45 +102,133 @@ function loadChapter(tutorialId, chapterFile, element) {
     return false;
 }
 
+// ---- Timer ----
+let genStartTime = null;
+
+function startTimer() {
+    genStartTime = Date.now();
+    updateTimer();
+    window._genTimerId = setInterval(updateTimer, 1000);
+}
+
+function stopTimer() {
+    if (window._genTimerId) {
+        clearInterval(window._genTimerId);
+        window._genTimerId = null;
+    }
+}
+
+function updateTimer() {
+    const el = document.getElementById('gen-timer');
+    if (!el || !genStartTime) return;
+    const secs = Math.floor((Date.now() - genStartTime) / 1000);
+    const mins = Math.floor(secs / 60);
+    el.textContent = `${mins}:${String(secs % 60).padStart(2, '0')}`;
+}
+
+function setGenPhase(phase) {
+    const phases = ['outline', 'search', 'writing', 'done'];
+    phases.forEach(p => {
+        const step = document.querySelector(`[data-gen-step="${p}"]`);
+        if (!step) return;
+        if (phases.indexOf(p) <= phases.indexOf(phase)) {
+            step.classList.add('active');
+        }
+        if (p === phase) step.classList.add('current');
+    });
+    const labels = { outline: '规划中', search: '搜集资料中', writing: '撰写中', done: '完成' };
+    const phaseLabel = document.getElementById('gen-phase');
+    if (phaseLabel) phaseLabel.textContent = labels[phase] || phase;
+}
+
+// ---- SSE ----
 function startSSE() {
     const tutorialId = document.getElementById('tutorial-page').dataset.tutorialId;
+    const totalChapters = parseInt(document.getElementById('tutorial-page').dataset.totalChapters) || 0;
+
+    // Show generation card if on fresh tutorial
+    const genCard = document.getElementById('generation-card');
+    const genFill = document.getElementById('gen-progress-fill');
+    const statusText = document.getElementById('status-text');
+    const genHint = document.getElementById('gen-hint');
+    const progressFill = document.getElementById('progress-fill');
+
+    if (genCard) startTimer();
+
     const evtSource = new EventSource(`/api/tutorial/${tutorialId}/generate`);
 
     evtSource.addEventListener('outline_start', () => {
-        document.getElementById('status-text').textContent = '正在规划学习路径...';
+        if (statusText) statusText.textContent = '正在分析你的需求，设计最优学习路径…';
+        setGenPhase('outline');
     });
 
     evtSource.addEventListener('outline_complete', (e) => {
         const data = JSON.parse(e.data);
-        document.getElementById('status-text').textContent = `已规划 ${data.chapters.length} 章，开始生成...`;
-        setTimeout(() => location.reload(), 1000);
+        if (statusText) statusText.textContent = `已规划 ${data.chapters.length} 章，开始搜集资料并逐章撰写…`;
+        if (genFill) genFill.style.width = '5%';
+        // Update total for progress calculation
+        document.getElementById('tutorial-page').dataset.totalChapters = data.chapters.length;
+        setGenPhase('search');
+        // Reload to show sidebar
+        setTimeout(() => location.reload(), 1500);
     });
 
     evtSource.addEventListener('chapter_start', (e) => {
         const data = JSON.parse(e.data);
-        document.getElementById('status-text').textContent =
-            `正在生成第 ${data.chapter}/${data.total} 章：${data.title}`;
+        if (statusText) statusText.textContent = `正在撰写第 ${data.chapter}/${data.total} 章：${data.title}…`;
+        setGenPhase('writing');
+        // Estimate progress: outline (5%) + chapter writing (90%) + finalize (5%)
+        const chapterPct = Math.round(5 + (data.chapter / data.total) * 90);
+        if (genFill) genFill.style.width = chapterPct + '%';
+        if (progressFill) progressFill.style.width = chapterPct + '%';
         updateSidebarStatus(data.chapter, 'generating');
     });
 
-    evtSource.addEventListener('content_delta', (e) => {
-        // Content streaming — handled separately
+    evtSource.addEventListener('content_delta', () => {
+        // Content deltas arrive — no UI change needed, writer is working
+        if (genHint) genHint.textContent = 'AI 正在逐段撰写中…';
     });
 
     evtSource.addEventListener('chapter_complete', (e) => {
         const data = JSON.parse(e.data);
-        updateSidebarStatus(data.chapter, 'completed');
-        updateProgress(data.chapter);
+        const chNum = data.chapter;
+        updateSidebarStatus(chNum, 'completed');
+        if (genHint) genHint.textContent = `第 ${chNum} 章已完成，继续下一章…`;
     });
 
     evtSource.addEventListener('all_complete', () => {
-        document.getElementById('status-text').textContent = '全部章节生成完毕！';
-        document.querySelector('.progress-bar .fill').style.width = '100%';
+        stopTimer();
+        setGenPhase('done');
+        if (statusText) statusText.textContent = '全部章节生成完毕！点击左侧章节开始学习。';
+        if (genFill) genFill.style.width = '100%';
+        if (progressFill) progressFill.style.width = '100%';
+        if (genHint) genHint.textContent = '教程已就绪，祝学习愉快！';
+        evtSource.close();
+        setTimeout(() => location.reload(), 2000);
+    });
+
+    evtSource.addEventListener('error', (e) => {
+        stopTimer();
+        let msg = '生成过程中出现错误。';
+        try {
+            const data = JSON.parse(e.data);
+            msg = data.msg || msg;
+        } catch (_) {}
+        if (statusText) statusText.textContent = msg;
+        if (genHint) genHint.innerHTML = `<span style="color:#cf222e;">⚠ ${msg}</span>
+            <br><br>可能的原因：未配置 API Key 或 API 调用失败。
+            <br>请检查 <code>.env</code> 文件中的 <code>LLM_API_KEY</code> 是否正确配置。`;
+        if (genFill) { genFill.style.width = '100%'; genFill.style.background = '#cf222e'; }
         evtSource.close();
     });
 
     evtSource.onerror = () => {
-        document.getElementById('status-text').textContent = '生成中断，刷新页面继续...';
+        // SSE connection itself failed (network error, server down)
+        if (evtSource.readyState === EventSource.CLOSED) {
+            stopTimer();
+            if (statusText) statusText.textContent = '与服务器连接中断。';
+            if (genHint) genHint.innerHTML = '<span style="color:#cf222e;">服务器连接失败，请检查服务是否在运行。</span>';
+        }
     };
 }
 
@@ -149,12 +237,6 @@ function updateSidebarStatus(chapterNum, status) {
     if (icon) {
         icon.textContent = status === 'completed' ? '✅' : '🔄';
     }
-}
-
-function updateProgress(completed) {
-    const total = parseInt(document.getElementById('tutorial-page').dataset.totalChapters);
-    const pct = Math.round((completed / total) * 100);
-    document.querySelector('.progress-bar .fill').style.width = pct + '%';
 }
 
 // Configure marked.js

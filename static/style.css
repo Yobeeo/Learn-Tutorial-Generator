@@ -260,3 +260,81 @@ body {
     .content-area { padding: 1rem 1.5rem; }
     .wizard-container { margin: 2rem auto; padding: 1rem; }
 }
+
+/* ---- Generation Card ---- */
+.generation-card {
+    max-width: 560px;
+    margin: 3rem auto;
+    background: #fff;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    padding: 2.5rem;
+    text-align: center;
+}
+.generation-header h2 {
+    border-bottom: none;
+    margin: 0 0 0.5rem;
+    font-size: 1.3rem;
+}
+.generation-header p {
+    color: #656d76;
+    font-size: 0.95rem;
+    margin-bottom: 1.5rem;
+}
+.generation-progress {
+    height: 6px;
+    background: #e8eaed;
+    border-radius: 3px;
+    margin-bottom: 1rem;
+    overflow: hidden;
+}
+.gen-progress-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--color-accent);
+    transition: width 1s ease;
+    border-radius: 3px;
+}
+.generation-stats {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.82rem;
+    color: #656d76;
+    margin-bottom: 1.5rem;
+}
+.generation-steps {
+    text-align: left;
+    margin-bottom: 1.5rem;
+}
+.gen-step {
+    padding: 0.5rem 0.8rem;
+    font-size: 0.9rem;
+    color: #b0b8c1;
+    border-left: 3px solid #e8eaed;
+    transition: all 0.4s;
+}
+.gen-step.active {
+    color: var(--color-text);
+    border-left-color: var(--color-accent);
+}
+.gen-step.current {
+    font-weight: 600;
+    color: var(--color-accent);
+    border-left-color: var(--color-accent);
+    background: #f0f7ff;
+}
+.generation-hint {
+    font-size: 0.82rem;
+    color: #8b949e;
+    margin: 0;
+}
+
+/* spinner for the current step */
+@keyframes gen-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+}
+.gen-step.current::after {
+    content: " ⏳";
+    animation: gen-pulse 1.5s infinite;
+}
