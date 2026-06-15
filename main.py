@@ -16,13 +16,19 @@ app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 
 @app.get("/", response_class=HTMLResponse)
 async def home(request: Request):
-    # Placeholder — will return actual template in Task 7
-    return HTMLResponse("<h1>Learn Tutorial Generator</h1><p>Templates coming soon.</p>")
+    return templates.TemplateResponse("index.html", {"request": request})
 
 
 @app.get("/tutorial/{tutorial_id}", response_class=HTMLResponse)
 async def tutorial_page(request: Request, tutorial_id: str):
-    return HTMLResponse(f"<h1>Tutorial: {tutorial_id}</h1>")
+    from server.storage import load_index
+    index = load_index(tutorial_id)
+    if index is None:
+        return HTMLResponse("<h1>教程不存在</h1><p>该教程可能已被删除。</p><a href='/'>返回首页</a>", status_code=404)
+    return templates.TemplateResponse(
+        "tutorial.html",
+        {"request": request, "tutorial_id": tutorial_id, "index": index}
+    )
 
 
 @app.get("/api/tutorial/{tutorial_id}")

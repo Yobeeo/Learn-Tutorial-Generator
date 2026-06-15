@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}{{ index.title }} — 学习教程生成器{% endblock %}
+{% block content %}
+<div id="tutorial-page"
+     data-tutorial-id="{{ tutorial_id }}"
+     data-total-chapters="{{ index.chapters|length }}">
+<div class="tutorial-layout">
+    <button class="menu-toggle" onclick="toggleSidebar()">☰</button>
+
+    <aside class="sidebar">
+        <h3>📖 章节目录</h3>
+        <ol>
+            {% for ch in index.chapters %}
+            <li>
+                <a href="#"
+                   class="{{ 'completed' if ch.status == 'completed' else '' }}"
+                   data-chapter="{{ loop.index }}"
+                   onclick="return loadChapter('{{ tutorial_id }}', '{{ ch.file }}', this)">
+                    <span class="status-icon">
+                        {% if ch.status == 'completed' %}✅
+                        {% elif ch.status == 'generating' %}🔄
+                        {% else %}⬜{% endif %}
+                    </span>
+                    <span class="chapter-title">第{{ loop.index }}章：{{ ch.title }}</span>
+                </a>
+            </li>
+            {% endfor %}
+        </ol>
+
+        {% if index.glossary %}
+        <h3 style="margin-top:1.5rem;">📝 术语表</h3>
+        <ul style="list-style:none;padding:0;font-size:0.85rem;">
+            {% for g in index.glossary %}
+            <li style="margin-bottom:0.3rem;">
+                <strong>{{ g.term }}</strong>：{{ g.definition }}
+                <a href="#" onclick="return loadChapter('{{ tutorial_id }}', '{{ g.chapter }}', this)" style="font-size:0.8rem;color:var(--color-accent);">出处</a>
+            </li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+    </aside>
+
+    <div class="content-area">
+        <div id="chapter-content">
+            {% if not index.chapters or index.chapters[0].status == 'pending' %}
+            <div class="wizard-card" style="text-align:center;">
+                <h2>正在生成教程...</h2>
+                <p id="status-text">正在规划学习路径</p>
+            </div>
+            {% else %}
+            <p>选择左侧章节开始阅读 👈</p>
+            {% endif %}
+        </div>
+
+        <div class="chapter-nav">
+            <span id="prev-chapter"></span>
+            <span id="next-chapter"></span>
+        </div>
+    </div>
+</div>
+
+<div class="progress-bar">
+    <div class="fill" style="width: {{ (index.chapters|selectattr('status', 'equalto', 'completed')|list|length / index.chapters|length * 100)|round if index.chapters else 0 }}%"></div>
+</div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', initTutorialPage);
+</script>
+{% endblock %}
