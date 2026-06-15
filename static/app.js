@@ -81,7 +81,9 @@ function initTutorialPage() {
 
     if (!document.getElementById('tutorial-page')) return;
     startSSE();
-    loadFirstChapter();
+    // If chapters already completed (page reload after generation), auto-load first one
+    var firstCompleted = document.querySelector('.sidebar a.completed');
+    if (firstCompleted) firstCompleted.click();
 }
 
 function loadFirstChapter() {
@@ -229,7 +231,8 @@ function startSSE() {
         const data = JSON.parse(e.data);
         genLog(`收到: chapter_complete — 第${data.chapter}章已写入文件`, 'event');
         updateSidebarStatus(data.chapter, 'completed');
-        if (genHint) genHint.textContent = `第 ${data.chapter} 章已完成，继续下一章…`;
+        const chNum = data.chapter;
+        if (genHint) genHint.innerHTML = `<strong>第 ${chNum} 章已生成！</strong> 点击左侧 <span style="color:var(--color-accent)">第 ${chNum} 章</span> 开始阅读。剩余章节继续生成中…`;
     });
 
     evtSource.addEventListener('all_complete', () => {

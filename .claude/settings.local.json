@@ -39,7 +39,14 @@
       "Bash(python -c \"import inspect, jinja2; src = inspect.getsource\\(jinja2.environment.Environment.get_template\\); print\\(src\\)\")",
       "Read(//c/Users/Yobee/AppData/Roaming/Python/Python314/site-packages/jinja2/**)",
       "Bash(python -c \"from jinja2.loaders import FileSystemLoader; print\\(hasattr\\(FileSystemLoader, '__slots__'\\)\\); l = FileSystemLoader\\('.'\\); import weakref; r = weakref.ref\\(l\\); print\\(r\\); print\\(hash\\(r\\)\\); print\\(hash\\(\\(r, 'test'\\)\\)\\)\")",
-      "Read(//c/Users/Yobee/AppData/Roaming/Python/Python314/site-packages/starlette/**)"
+      "Read(//c/Users/Yobee/AppData/Roaming/Python/Python314/site-packages/starlette/**)",
+      "Bash(python -m pytest tests/test_writer.py -v)",
+      "Bash(python -c \"from server.writer import generate_chapter; print\\('Writer module OK'\\)\")",
+      "Bash(python -m pytest tests/ -v --tb=short)",
+      "Bash(python -m pytest tests/ -v)",
+      "Bash(python main.py)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://127.0.0.1:8000/)",
+      "Bash(curl -so /dev/null -w \"%{http_code}\" http://127.0.0.1:8000/)"
     ]
   }
 }
