@@ -1,7 +1,6 @@
 """教程存储层：目录管理、JSON 索引、Markdown 文件读写"""
 
 import json
-import os
 from pathlib import Path
 from datetime import datetime, timezone
 
