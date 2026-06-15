@@ -178,6 +178,17 @@ body {
 .sidebar li a:hover { background: #ddf4ff; }
 .sidebar li a.active { background: #ddf4ff; font-weight: 600; }
 .sidebar li a .status-icon { font-size: 0.8rem; width: 1rem; text-align: center; }
+.status-badge {
+    font-size: 0.7rem;
+    padding: 0.1rem 0.35rem;
+    border-radius: 3px;
+    margin-left: auto;
+    white-space: nowrap;
+}
+.status-completed { background: #dafbe1; color: #1a7f37; }
+.status-generating { background: #fff8c5; color: #9a6700; }
+.status-pending { background: #f6f8fa; color: #656d76; }
+.status-failed { background: #ffebe9; color: #cf222e; }
 
 .content-area {
     flex: 1;

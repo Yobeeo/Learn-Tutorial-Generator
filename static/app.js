@@ -95,14 +95,42 @@ function loadChapter(tutorialId, chapterFile, element) {
     document.querySelectorAll('.sidebar a').forEach(a => a.classList.remove('active'));
     element.classList.add('active');
 
+    var status = element.dataset.status || 'pending';
+    var title = (element.querySelector('.chapter-title') || {}).textContent || '';
+    var contentEl = document.getElementById('chapter-content');
+
+    // If chapter not completed, show status message
+    if (status !== 'completed') {
+        var messages = {
+            'generating': '本章正在生成中，请稍候…<br><small>AI 正在搜集资料并撰写内容，完成后左侧会出现 ✅ 标记</small>',
+            'pending': '本章尚未开始生成。<br><small>请耐心等待，系统将按顺序逐章生成。当前进度见下方状态栏。</small>',
+            'failed': '本章生成失败，将在稍后自动重试。<br><small>如果持续失败，请刷新页面重新触发生成。</small>'
+        };
+        contentEl.innerHTML = '<div class="wizard-card" style="text-align:center;padding:2rem;">' +
+            '<h3>' + title + '</h3>' +
+            '<p style="color:#656d76;margin-top:1rem;">' + (messages[status] || '本章尚未就绪') + '</p>' +
+            '</div>';
+        return false;
+    }
+
     fetch(`/api/chapter/${tutorialId}/${chapterFile}`)
-        .then(r => r.json())
-        .then(data => {
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
             if (data.content) {
-                const html = marked.parse(data.content);
-                document.getElementById('chapter-content').innerHTML = html;
+                contentEl.innerHTML = marked.parse(data.content);
                 hljs.highlightAll();
+            } else {
+                contentEl.innerHTML = '<div class="wizard-card" style="text-align:center;padding:2rem;">' +
+                    '<h3>' + title + '</h3>' +
+                    '<p style="color:#656d76;margin-top:1rem;">内容加载失败，请稍后重试。</p>' +
+                    '</div>';
             }
+        })
+        .catch(function() {
+            contentEl.innerHTML = '<div class="wizard-card" style="text-align:center;padding:2rem;">' +
+                '<h3>' + title + '</h3>' +
+                '<p style="color:#cf222e;margin-top:1rem;">加载失败，请检查服务是否在运行。</p>' +
+                '</div>';
         });
 
     return false;
@@ -253,7 +281,7 @@ function startSSE() {
     evtSource.addEventListener('chapter_error', (e) => {
         const data = JSON.parse(e.data);
         genLog(`警告: ${data.msg}，跳过此章继续…`, 'warn');
-        updateSidebarStatus(data.chapter, 'pending');
+        updateSidebarStatus(data.chapter, 'failed');
         if (genHint) genHint.textContent = `第 ${data.chapter} 章生成失败，已跳过，继续下一章…`;
     });
 
@@ -286,11 +314,22 @@ function startSSE() {
 }
 
 function updateSidebarStatus(chapterNum, status) {
-    const icon = document.querySelector(`.sidebar a[data-chapter="${chapterNum}"] .status-icon`);
-    if (!icon) return;
-    if (status === 'completed') icon.textContent = '✅';
-    else if (status === 'generating') icon.textContent = '🔄';
-    else if (status === 'pending') icon.textContent = '⬜';
+    var link = document.querySelector('.sidebar a[data-chapter=\"' + chapterNum + '\"]');
+    if (!link) return;
+    // Update icon
+    var icon = link.querySelector('.status-icon');
+    var iconMap = {completed: '✅', generating: '🔄', pending: '⬜', failed: '❌'};
+    if (icon) icon.textContent = iconMap[status] || '⬜';
+    // Update badge
+    var badge = link.querySelector('.status-badge');
+    var badgeMap = {completed: '可阅读', generating: '生成中', pending: '待生成', failed: '失败'};
+    var clsMap = {completed: 'status-completed', generating: 'status-generating', pending: 'status-pending', failed: 'status-failed'};
+    if (badge) {
+        badge.textContent = badgeMap[status] || '待生成';
+        badge.className = 'status-badge ' + (clsMap[status] || 'status-pending');
+    }
+    // Update dataset so clicks show correct message
+    link.dataset.status = status;
 }
 
 // Configure marked.js
