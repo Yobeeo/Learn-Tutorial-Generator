@@ -142,7 +142,7 @@ async def generate(request: Request, tutorial_id: str):
             except Exception as e:
                 ch["status"] = "pending"
                 save_index(tutorial_id, index)
-                yield f"event: gen_error\ndata: {json.dumps({'msg': f'第{i+1}章生成失败: {str(e)}'})}\n\n"
+                yield f"event: chapter_error\ndata: {json.dumps({'chapter': i+1, 'msg': f'第{i+1}章生成失败: {str(e)}'})}\n\n"
                 continue
 
             ch["status"] = "completed"

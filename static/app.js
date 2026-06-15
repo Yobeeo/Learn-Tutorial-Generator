@@ -250,6 +250,13 @@ function startSSE() {
         setTimeout(() => location.reload(), 2000);
     });
 
+    evtSource.addEventListener('chapter_error', (e) => {
+        const data = JSON.parse(e.data);
+        genLog(`警告: ${data.msg}，跳过此章继续…`, 'warn');
+        updateSidebarStatus(data.chapter, 'pending');
+        if (genHint) genHint.textContent = `第 ${data.chapter} 章生成失败，已跳过，继续下一章…`;
+    });
+
     evtSource.addEventListener('gen_error', (e) => {
         genFinished = true;
         stopTimer();
@@ -280,9 +287,10 @@ function startSSE() {
 
 function updateSidebarStatus(chapterNum, status) {
     const icon = document.querySelector(`.sidebar a[data-chapter="${chapterNum}"] .status-icon`);
-    if (icon) {
-        icon.textContent = status === 'completed' ? '✅' : '🔄';
-    }
+    if (!icon) return;
+    if (status === 'completed') icon.textContent = '✅';
+    else if (status === 'generating') icon.textContent = '🔄';
+    else if (status === 'pending') icon.textContent = '⬜';
 }
 
 // Configure marked.js
