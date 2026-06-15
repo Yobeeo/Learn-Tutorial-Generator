@@ -1,5 +1,6 @@
 """LLM 抽象层：统一 Anthropic / OpenAI / DeepSeek / 自定义 API 的调用接口"""
 
+import asyncio
 import config
 
 
@@ -27,7 +28,6 @@ async def chat(messages: list[dict], system: str = None) -> str:
     messages 格式: [{"role": "user/assistant", "content": "..."}]
     返回完整回复文本。
     """
-    import asyncio
     return await asyncio.to_thread(_chat_sync, messages, system)
 
 
@@ -53,15 +53,25 @@ def _chat_sync(messages: list[dict], system: str = None) -> str:
 async def stream_chat(messages: list[dict], system: str = None):
     """
     流式对话调用，异步生成器，yield 文本片段。
+    使用 asyncio.Queue 确保线程安全：整个同步生成器在单个线程中运行，
+    通过队列将结果传回异步端。
     """
-    import asyncio
-    loop = asyncio.get_event_loop()
-    gen = await loop.run_in_executor(None, _stream_sync_gen, messages, system)
+    queue = asyncio.Queue()
 
-    done = object()
+    def _collect():
+        """在单一线程中运行整个生成器，通过队列传回结果"""
+        try:
+            for chunk in _stream_sync_gen(messages, system):
+                queue.put_nowait(chunk)
+        except Exception:
+            pass
+        queue.put_nowait(None)  # sentinel
+
+    asyncio.create_task(asyncio.to_thread(_collect))
+
     while True:
-        chunk = await loop.run_in_executor(None, next, gen, done)
-        if chunk is done:
+        chunk = await queue.get()
+        if chunk is None:
             break
         yield chunk
 
