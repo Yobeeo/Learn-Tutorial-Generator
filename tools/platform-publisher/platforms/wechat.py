@@ -1,26 +1,10 @@
 """微信公众号发布器 — 官方 API + code-snippet + mermaid 渲染"""
-import os, time, re, base64, tempfile, json as _json
+import io, os, time, re, html as _html, base64, tempfile, json as _json
 from pathlib import Path
 import requests
 from platforms.base import PlatformPublisher
 
-CODE_SNIPPET_CSS = """
-.code-snippet__fix{position:relative;margin:12px 0 18px;border-radius:6px;overflow:hidden;font-size:13px;line-height:1.6}
-.code-snippet__fix .code-snippet__js{font-family:'SF Mono','Fira Code','Consolas','Menlo',monospace}
-.code-snippet__line-index{position:absolute;top:0;left:0;width:40px;padding:12px 0;margin:0;list-style:none;text-align:right;background:#2b3137;color:#636d83;font-size:12px;line-height:1.6;border-right:1px solid #3a3f47;box-sizing:border-box}
-.code-snippet__line-index li{padding:0 8px 0 0}
-pre.code-snippet__js{margin:0;padding:12px 12px 12px 52px;background:#282c34;color:#abb2bf;overflow-x:auto;white-space:pre}
-pre.code-snippet__js code{display:block;font-family:inherit}
-.code-snippet__keyword{color:#c678dd;font-weight:bold}
-.code-snippet__built_in{color:#e5c07b}
-.code-snippet__string{color:#98c379}
-.code-snippet__number{color:#d19a66}
-.code-snippet__comment{color:#5c6370;font-style:italic}
-.code-snippet__title{color:#61afef}
-.code-snippet__subst{color:#56b6c2}
-"""
-
-TOKEN_CSS_MAP = None
+TOKEN_STYLE_MAP = None
 
 class WechatPublisher(PlatformPublisher):
     name = "wechat"
@@ -72,9 +56,9 @@ class WechatPublisher(PlatformPublisher):
         tok = self._tok()
         if not tok: return {"success": False, "error": "无 access_token"}
         thumb = self._cover(tok, title)
-        html = self._md2html(content)
+        html = self._md2html(content, tutorial_title=title)
         html = self._upload_imgs(tok, html)
-        draft = self._draft(tok, title.strip()[:30], html, thumb)
+        draft = self._draft(tok, title.strip()[:64], html, thumb)
         if not draft.get("media_id") and not draft.get("note"):
             return {"success": False, "error": f"草稿失败: {draft}"}
         mid = draft.get("media_id", "")
@@ -90,7 +74,14 @@ class WechatPublisher(PlatformPublisher):
         else:
             try:
                 from utils.cover import generate_cover; img = generate_cover(title=t, subtitle="LangGraph 实战教程")
-            except: img = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
+            except:
+                try:
+                    from PIL import Image
+                    buf = io.BytesIO()
+                    Image.new("RGB", (900, 500), "#1a1a2e").save(buf, format="PNG")
+                    img = buf.getvalue()
+                except:
+                    img = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
         with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as f: f.write(img); p = f.name
         try:
             with open(p, "rb") as f: fd = f.read()
@@ -115,14 +106,14 @@ class WechatPublisher(PlatformPublisher):
         return {"success": True} if d.get("errcode") == 0 else {"success": False, "error": d.get("errmsg", "")}
 
     # ---- Markdown → HTML ----
-    def _md2html(self, md):
+    def _md2html(self, md, tutorial_title=None):
         blocks, md = self._extract_blocks(md)
         try:
             import markdown; html = markdown.markdown(md, extensions=["fenced_code", "tables"])
         except: html = md.replace("\n", "<br>")
         for ph, (lang, code) in blocks.items():
             html = html.replace(ph, self._render_mermaid(code) if lang == "mermaid" else self._render_code(code, lang))
-        return f"<style>{CODE_SNIPPET_CSS}</style>" + self._wechatify(html)
+        return self._wechatify(html, tutorial_title=tutorial_title)
 
     @staticmethod
     def _extract_blocks(md):
@@ -134,35 +125,90 @@ class WechatPublisher(PlatformPublisher):
 
     @classmethod
     def _render_code(cls, code, lang=""):
-        try:
-            from pygments import lex; from pygments.lexers import get_lexer_by_name
-            from pygments.token import Comment, Keyword, Name, String, Number
-        except: return f"<pre>{code}</pre>"
-        try: lexer = get_lexer_by_name(lang, stripall=True) if lang else get_lexer_by_name("text", stripall=True)
-        except: lexer = get_lexer_by_name("text", stripall=True)
+        """Dispatch to plain or highlighted renderer based on content analysis."""
+        import re as _re
+        if not lang or _re.search(r'[─-╿]', code):
+            return cls._render_plain_block(code)
+        return cls._render_highlighted(code, lang)
 
-        global TOKEN_CSS_MAP
-        if TOKEN_CSS_MAP is None:
-            TOKEN_CSS_MAP = [(Comment, "code-snippet__comment"), (Keyword, "code-snippet__keyword"),
-                (String, "code-snippet__string"), (Number, "code-snippet__number"),
-                (Name.Function, "code-snippet__title"), (Name.Class, "code-snippet__title"),
-                (Name.Builtin, "code-snippet__built_in"), (String.Interpol, "code-snippet__subst")]
+    @staticmethod
+    def _render_plain_block(code):
+        """Render ASCII art / plain text as <pre> with inline styles.
+
+        Uses &nbsp; for spaces and <br> for line breaks. Simple <pre> with
+        overflow-x:auto for horizontal scrolling — no flexbox, no nowrap.
+        """
+        lines = code.split('\n')
+        escaped_lines = [_html.escape(line).replace(' ', '&nbsp;') for line in lines]
+        joined = '<br>'.join(escaped_lines)
+        return (
+            '<pre style="color:#c9d1d9;background:#0d1117;font-size:90%;'
+            'overflow-x:auto;border-radius:8px;line-height:1.5;'
+            'margin:10px 8px;padding:16px;white-space:nowrap;">'
+            f'{joined}</pre>'
+        )
+
+    @classmethod
+    def _render_highlighted(cls, code, lang):
+        """Render language-tagged code block with inline syntax highlighting (no class-based CSS)."""
+        try:
+            from pygments import lex
+            from pygments.lexers import get_lexer_by_name
+            from pygments.token import Comment, Keyword, Name, String, Number
+        except ImportError:
+            return cls._render_plain_block(code)
+
+        global TOKEN_STYLE_MAP
+        if TOKEN_STYLE_MAP is None:
+            TOKEN_STYLE_MAP = [
+                (Comment, "color:#5c6370;font-style:italic"),
+                (Keyword, "color:#c678dd;font-weight:bold"),
+                (String, "color:#98c379"),
+                (Number, "color:#d19a66"),
+                (Name.Function, "color:#61afef"),
+                (Name.Class, "color:#61afef"),
+                (Name.Builtin, "color:#e5c07b"),
+                (String.Interpol, "color:#56b6c2"),
+            ]
+
+        try:
+            lexer = get_lexer_by_name(lang, stripall=True) if lang else get_lexer_by_name("text", stripall=True)
+        except:
+            lexer = get_lexer_by_name("text", stripall=True)
 
         lines, cur = [], []
         for tt, val in lex(code, lexer):
-            css = next((c for t, c in TOKEN_CSS_MAP if tt in t), None)
+            style = next((s for t, s in TOKEN_STYLE_MAP if tt in t), None)
             for i, part in enumerate(val.split('\n')):
-                if i > 0: lines.append(cur); cur = []
-                if part: cur.append((part, css))
-        if cur: lines.append(cur)
+                if i > 0:
+                    lines.append(cur)
+                    cur = []
+                if part:
+                    cur.append((part, style))
+        if cur:
+            lines.append(cur)
 
-        idx = ''.join('<li></li>' for _ in lines)
         code_lines = []
         for lt in lines:
-            if not lt: code_lines.append('<code><span leaf="">&#8203;</span></code>')
-            else: code_lines.append(f'<code><span leaf="">{"".join(f"<span class=\"{c}\">{t}</span>" if c else t for t, c in lt)}</span></code>')
-        la = f' data-lang="{lang}"' if lang else ''
-        return f'<section class="code-snippet__fix code-snippet__js"><ul class="code-snippet__line-index code-snippet__js">{idx}</ul><pre class="code-snippet__js"{la}>{"".join(code_lines)}</pre></section>'
+            if not lt:
+                code_lines.append('')
+            else:
+                parts = []
+                for text, sty in lt:
+                    escaped = _html.escape(text).replace(' ', '&nbsp;')
+                    if sty:
+                        parts.append(f'<span style="{sty}">{escaped}</span>')
+                    else:
+                        parts.append(escaped)
+                code_lines.append(''.join(parts))
+
+        joined = '<br>'.join(code_lines)
+        return (
+            '<pre style="color:#c9d1d9;background:#0d1117;font-size:90%;'
+            'overflow-x:auto;border-radius:8px;line-height:1.5;'
+            'margin:10px 8px;padding:16px;white-space:nowrap;">'
+            f'{joined}</pre>'
+        )
 
     @staticmethod
     def _render_mermaid(code):
@@ -187,7 +233,7 @@ class WechatPublisher(PlatformPublisher):
             return m.group(0)
         return re.sub(r'<img[^>]*src="([^"]*)"[^>]*>', _rep, html)
 
-    def _wechatify(self, html):
+    def _wechatify(self, html, tutorial_title=None):
         html = re.sub(r"<h1[^>]*>(.*?)</h1>",
             r'<p style="font-size:22px;font-weight:bold;color:#07c160;text-align:center;margin:24px 0 16px;padding-bottom:10px;border-bottom:2px solid #07c160;">\1</p>', html, flags=re.DOTALL)
         html = re.sub(r"<h2[^>]*>(.*?)</h2>",
@@ -209,7 +255,8 @@ class WechatPublisher(PlatformPublisher):
         html = re.sub(r"<th>", r'<th style="border:1px solid #ddd;padding:10px 14px;background:#f0faf3;color:#333;font-weight:bold;text-align:left;">', html)
         html = re.sub(r"<td>", r'<td style="border:1px solid #ddd;padding:8px 14px;color:#555;">', html)
         html = re.sub(r"<hr\s*/?>", r'<hr style="border:none;border-top:1px solid #e8e8e8;margin:30px 0;">', html)
-        h = '<p style="text-align:center;font-size:13px;color:#999;letter-spacing:2px;margin-bottom:20px;">📘 LangGraph 实战教程</p>'
+        ttl = tutorial_title or "实战教程"
+        h = f'<p style="text-align:center;font-size:13px;color:#999;letter-spacing:2px;margin-bottom:20px;">📘 {ttl}</p>'
         f = '<div style="margin-top:40px;padding:20px;background:#f8f8f8;border-radius:6px;text-align:center;"><p style="font-size:14px;color:#666;margin:0;">如果觉得有用，<strong style="color:#07c160;">点赞 + 在看</strong> 支持一下 👇</p><p style="font-size:13px;color:#999;margin:8px 0 0;">关注我，不错过后续更新</p></div>'
         return f'<section style="max-width:100%;padding:0 8px;">{h}{html}{f}</section>'
 
