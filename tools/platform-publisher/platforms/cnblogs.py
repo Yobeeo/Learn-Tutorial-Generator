@@ -1,7 +1,6 @@
 """博客园发布器 — MetaWeblog XML-RPC API"""
 import os
 import xmlrpc.client
-from pathlib import Path
 from datetime import datetime
 from platforms.base import PlatformPublisher
 
@@ -10,22 +9,8 @@ class CnblogsPublisher(PlatformPublisher):
     name = "cnblogs"
     ENDPOINT_TEMPLATE = "https://rpc.cnblogs.com/metaweblog/{blogname}"
 
-    def __init__(self, cookies_dir: Path | None = None):
-        super().__init__(cookies_dir)
-
     def is_authenticated(self) -> bool:
         return all([os.getenv("CNBLOGS_BLOGNAME"), os.getenv("CNBLOGS_USERNAME"), os.getenv("CNBLOGS_TOKEN")])
-
-    def login(self) -> bool:
-        blog, user, token = os.getenv("CNBLOGS_BLOGNAME", ""), os.getenv("CNBLOGS_USERNAME", ""), os.getenv("CNBLOGS_TOKEN", "")
-        if not blog or not user or not token:
-            print("  ❌ 缺少 CNBLOGS_BLOGNAME / CNBLOGS_USERNAME / CNBLOGS_TOKEN"); return False
-        try:
-            s = self._server()
-            s.metaWeblog.getCategories(blog, user, token)
-            print("  ✅ 博客园 API 连接成功"); return True
-        except Exception as e:
-            print(f"  ❌ 连接失败: {e}"); return False
 
     def _server(self):
         return xmlrpc.client.ServerProxy(self.ENDPOINT_TEMPLATE.format(blogname=os.getenv("CNBLOGS_BLOGNAME", "")), allow_none=True)

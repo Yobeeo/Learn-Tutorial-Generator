@@ -1,5 +1,5 @@
 """封面图生成 — AI 生图(Pollinations) / Pillow 文字"""
-import io, os, hashlib, tempfile
+import io, os, hashlib, tempfile, time
 from pathlib import Path
 from urllib.parse import quote
 
@@ -11,7 +11,7 @@ def generate_cover(title="", subtitle="LangGraph 实战教程"):
     key = hashlib.md5(f"{title}:{subtitle}".encode()).hexdigest()[:12]
     _CACHE_DIR.mkdir(exist_ok=True)
     cf = _CACHE_DIR / f"{key}.png"
-    if cf.exists() and __import__("time").time() - cf.stat().st_mtime < 86400:
+    if cf.exists() and time.time() - cf.stat().st_mtime < 86400:
         return cf.read_bytes()
     result = _ai_cover(title, subtitle) if os.getenv("COVER_MODE", "ai+text") != "text" else None
     if not result:
@@ -25,9 +25,10 @@ def _detect_proxy():
             import winreg
             k = winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Internet Settings")
             enabled, _ = winreg.QueryValueEx(k, "ProxyEnable")
-            if enabled: server, _ = winreg.QueryValueEx(k, "ProxyServer"); winreg.CloseKey(k)
-            return {"http": f"http://{server}", "https": f"http://{server}"} if enabled and server else None
+            if enabled:
+                server, _ = winreg.QueryValueEx(k, "ProxyServer")
             winreg.CloseKey(k)
+            return {"http": f"http://{server}", "https": f"http://{server}"} if enabled and server else None
         except: pass
 
 def _ai_cover(title, subtitle):
@@ -42,7 +43,7 @@ def _ai_cover(title, subtitle):
             if r.status_code == 200 and len(r.content) >= 1000:
                 return _overlay_text(r.content, title, subtitle)
         except: pass
-        __import__("time").sleep(3)
+        time.sleep(3)
 
 def _text_cover(title, subtitle):
     try:

@@ -3,7 +3,6 @@ sys.path.insert(0, ".")
 
 import tempfile
 import shutil
-from pathlib import Path
 import config
 from server.storage import (
     create_tutorial_dir, load_index, save_index,

@@ -1,6 +1,5 @@
 """微信公众号发布器 — 官方 API + code-snippet + mermaid 渲染"""
 import io, os, time, re, html as _html, base64, tempfile, json as _json
-from pathlib import Path
 import requests
 from platforms.base import PlatformPublisher
 
@@ -10,8 +9,7 @@ class WechatPublisher(PlatformPublisher):
     name = "wechat"
     API_BASE = "https://api.weixin.qq.com/cgi-bin"
 
-    def __init__(self, cookies_dir: Path | None = None):
-        super().__init__(cookies_dir)
+    def __init__(self):
         self._token, self._token_expires = None, 0
 
     def _proxy(self, method: str, url: str, **kw) -> requests.Response:
@@ -36,10 +34,6 @@ class WechatPublisher(PlatformPublisher):
         pr.headers["Content-Type"] = r.get("content_type", ""); return pr
 
     def is_authenticated(self): return bool(os.getenv("WECHAT_APPID") and os.getenv("WECHAT_APPSECRET"))
-    def login(self):
-        if not self.is_authenticated(): print("  ❌ 缺少 WECHAT_APPID / WECHAT_APPSECRET"); return False
-        if self._fetch(): print("  ✅ access_token OK"); return True
-        return False
 
     def _fetch(self):
         try:
