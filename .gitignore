@@ -1,6 +1,8 @@
 .env
+.tmp_*
 tutorials/
 __pycache__/
 *.pyc
 .venv/
 .pytest_cache/
+.claude/settings.local.json

@@ -1,0 +1,1 @@
+- [learn-skill-json-validation-after-edit](memory/learn-skill-json-validation-after-edit.md) — 更新 index.json 后必须校验 JSON 有效性，防止重复字段导致解析失败
