@@ -32,21 +32,20 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 2. 配置 API Key
+### 2. 配置环境变量
 
 ```bash
 cp .env.example .env
-# 编辑 .env，填入你的 LLM API Key
+# 编辑 .env（可选——默认值通常够用）
 ```
 
 | 变量 | 说明 | 默认值 |
 |------|------|--------|
-| `LLM_PROVIDER` | LLM 服务商：`anthropic` / `deepseek` / `openai` / `custom` | `anthropic` |
-| `LLM_API_KEY` | API 密钥 | — |
-| `LLM_BASE_URL` | API 地址（非 Anthropic 时必填） | — |
-| `LLM_MODEL` | 模型名称（非 Anthropic 时必填） | — |
+| `TUTORIALS_DIR` | 教程文件存放路径 | `./tutorials` |
+| `HOST` | Web 服务器监听地址 | `127.0.0.1` |
+| `PORT` | Web 服务器端口 | `8000` |
 
-支持任意兼容 OpenAI Chat Completions 格式的 API。
+> **注意：** 教程的生成由 Claude Code 的 `/learn` 技能在对话中完成，使用 Claude 自身的 API——本项目的 Python 服务器**不需要**配置 LLM API Key，它只是一个本地 Markdown 阅读器。
 
 ### 3. 生成教程
 
