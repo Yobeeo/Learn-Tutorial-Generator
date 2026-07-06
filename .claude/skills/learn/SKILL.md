@@ -625,6 +625,14 @@ tutorials/{topic-slug}/
 - **Markdown 文件优先使用 `Write` 工具**——避免 shell heredoc 与代码块冲突
 - 如果必须用 shell：用 Python 的 `open().write()` 而非 bash heredoc
 
+### Schema 迁移
+
+如果 `_shared/tutorial-schema.md` 的 schema 版本升级，旧教程的 `index.json` 在下次读写时自动迁移到新格式：
+1. 读取 `index.json` 的 `schema_version` 字段
+2. 与 `tutorial-schema.md` 中的最新版本对比
+3. 如果版本不一致，按 schema 变更说明补全缺失字段（新字段设默认值），然后写回
+4. 更新 `schema_version` 为新版本号
+
 ---
 
 ## 断点续传
