@@ -22,6 +22,22 @@
 
 ---
 
+## 框架高频陷阱速查
+
+> 供 learn-review 维度 1 审查时对照检查。每条列出 2-3 个最常见错误。
+
+| 语言/框架 | 高频陷阱 |
+|-----------|---------|
+| Python | 可变默认参数（`def f(lst=[])`）、缩进混用（tab+space）、`yield` 未理解导致生成器行为意外 |
+| JavaScript/React | `useEffect` 依赖数组遗漏导致无限渲染、`setState` 异步性导致立即读取旧值、解构 props 未处理 undefined |
+| TypeScript | `any` 滥用掩盖类型错误、泛型约束缺失导致运行时错误 |
+| Rust | `clone()` 滥用导致性能退化、`unwrap()` 在生产代码中 panic、生命周期标注缺失 |
+| Go | `err` 未处理（编译器拦截但 `defer` 顺序误解）、goroutine 泄漏（channel 未关闭） |
+| Java | 可变默认参数类似物（静态可变字段）、equals/hashCode 未配对重写 |
+| 其他语言 | 手动审查 import/依赖完整性和语法合理性 |
+
+---
+
 ## Step B — 工具探测
 
 运行验证命令前，先用 `{tool} --version`（或等效命令）确认语言工具链已安装。
