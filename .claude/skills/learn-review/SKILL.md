@@ -84,6 +84,7 @@ grep -nE "^(def |class |const [A-Z]|function |func |fn |public class |public int
 **分批规则：**
 - 先扫描 `index.json` 获取总章数和每章文件名
 - 用 Grep 统计每章行数（`wc -l`），计算平均行数
+- 如果 `wc -l` 不可用（如 Windows 原生环境），用 `python -c "print(len(open(f'{chapter_file}').readlines()))"` 替代
 - 批次大小自适应：
   - 平均 < 200 行/章 → 每批 5 章
   - 平均 200-400 行/章 → 每批 4 章
