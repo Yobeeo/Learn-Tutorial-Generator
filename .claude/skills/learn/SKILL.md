@@ -457,7 +457,7 @@ Phase 5: 存储进度 → 更新 index.json
 - 纯文本生成任务（如「根据数据写文章」）用 `llm.invoke()`，不绑工具
 - **绝对禁止**：bind_tools 后直接 invoke，没有 ToolNode 处理返回的 tool_calls
 
-**LLM API 断崖过渡：**
+**LLM API 断崖过渡（仅当教程涉及 LLM 时适用）：**
 - 如果前面章节用模拟 LLM，接真实 API 的那一章开头必须：
   1. 标注「本章开始需要真实 LLM API」
   2. 列出需安装的包
