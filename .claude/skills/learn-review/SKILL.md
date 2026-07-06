@@ -22,6 +22,10 @@ description: "审查编程教程质量——无论是 learn 技能生成的还�
 - 无参数时：扫描 `tutorials/` 下所有目录，选 `created_at` 最新的那个
 - 有参数时：验证路径存在且包含 `index.json`（全教程）或为 `.md` 文件（单章）
 
+### Step 1.5: index.json 有效性预检
+
+读取 `index.json` 后首先用 `python -c "import json; json.load(open('index.json'))"` 校验 JSON 有效性。如果发现重复键、缺失逗号等语法错误 → 报告为 🔴 严重问题，并停止审查（先修复 JSON 再审查）。
+
 ### Step 2: 读取上下文
 
 - 读取 `index.json` 获取用户画像——包括 9 个基础字段和 `extended` 子对象（如果存在）。`extended` 中的深层洞察（调试能力、AI 辅助习惯、学习障碍等）对维度 3/5/8 的审查具有重要参考价值。
