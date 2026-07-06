@@ -365,7 +365,7 @@ void QuickSort(RandomIt begin, RandomIt end) {
   }
 
   // 随机选 pivot，换到末尾
-  static thread_local std::mt19937 rng(std::random_device{}());
+  thread_local std::mt19937 rng(std::random_device{}());
   auto pivot_idx = std::uniform_int_distribution<std::ptrdiff_t>(0, size - 1)(rng);
   std::iter_swap(std::next(begin, pivot_idx), std::prev(end));
 

@@ -1,1 +1,2 @@
 - [learn-skill-json-validation-after-edit](memory/learn-skill-json-validation-after-edit.md) — 更新 index.json 后必须校验 JSON 有效性，防止重复字段导致解析失败
+- [learn-skill-missing-progressive-code-steps](memory/learn-skill-missing-progressive-code-steps.md) — 代码实战缺少渐进式 5-Step 结构，17/19 章一次性给出完整代码墙
