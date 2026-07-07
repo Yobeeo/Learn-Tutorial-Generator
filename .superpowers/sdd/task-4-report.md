@@ -1,18 +1,15 @@
-# Task 4 Report: learn — LLM 规则条件化
+# Task 4 Report: learn — 修复写前准备编号重复
 
 ## Status
 DONE
 
 ## Test Summary
-Added conditional prefix to LLM API transition rule heading
+Fixed duplicate numbering: 3/3 → 3/4
+
+## Changes Made
+- **File**: `d:\Code\lesson\.claude\skills\learn\SKILL.md` (line 432)
+- **Edit**: Changed `3. **主线项目贯穿（强制检查）**：` to `4. **主线项目贯穿（强制检查）**：`
+- **Result**: 写前准备 section numbering is now continuous 1/2/3/4
 
 ## Concerns
-None
-
-## Exact Edit
-Changed line 460 in `.claude/skills/learn/SKILL.md`:
-
-- **Before:** `**LLM API 断崖过渡：**`
-- **After:** `**LLM API 断崖过渡（仅当教程涉及 LLM 时适用）：**`
-
-This adds a parenthetical condition to the heading so the LLM API cliff-transition rule only applies when the tutorial actually involves LLMs, preventing the rule from being enforced on non-LLM tutorials.
+None.
