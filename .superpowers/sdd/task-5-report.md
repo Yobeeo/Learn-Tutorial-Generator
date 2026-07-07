@@ -1,23 +1,15 @@
----
-name: learn-review-page-length-standard
-description: Updated dimension 6 page-length check to match learn tiered standard
----
+## Task 5 Report
 
 **Status:** DONE
-**Test Summary:** Updated dimension 6 page-length check to match learn tiered standard
+
+**One-line test summary:** Added escape notation note between template and writing rules
+
 **Concerns:** None
 
-**Exact Edit:**
+**Exact edit:** Inserted between line 418 (```` ``` ```` closing the template code block) and line 420 (`### 写作规则`):
 
-File: `d:\Code\lesson\.claude\skills\learn-review\SKILL.md` (line 279)
-
-Changed the **篇幅检查** line in Dimension 6 from:
-```
-每章总行数是否 ≥ 150 行 Markdown？
-```
-to:
-```
-每章总行数是否达到用户水平分级下限（Level 1-2 ≥ 200 行，Level 3-4 ≥ 150 行，Level 5 ≥ 120 行）？
+```markdown
+> **注意：** 上方模板中的 `\``` 是 Markdown 代码块嵌套的转义写法。实际生成章节文件时，应使用正常的 ```` 闭合代码块。
 ```
 
-This aligns the learn-review skill's page-length standard with the tiered levels defined in `../_shared/user-levels.md`, replacing the flat 150-line threshold with level-specific minimums.
+File modified: `d:\Code\lesson\.claude\skills\learn\SKILL.md`
