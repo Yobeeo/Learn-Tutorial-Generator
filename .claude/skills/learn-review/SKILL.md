@@ -211,11 +211,12 @@ grep -nE "^(def |class |const [A-Z]|function |func |fn |public class |public int
 - [ ] 如果教程涉及异步/并发：是否有遗漏的 await、锁、或生命周期问题？
 - [ ] 测试用例传入的参数是否包含必需的字段？
 
-**框架特定检查：** 根据 `index.json` 的 `knowledge_checklist.pitfalls` 中记录的框架高频错误，逐项对照代码检查。例如：
-- Python 教程 → 检查可变默认参数、缩进混用
-- JavaScript/React 教程 → 检查 useEffect 依赖数组、state 不可变更新
-- Rust 教程 → 检查所有权/借用/生命周期
-- Go 教程 → 检查 err 是否被处理、goroutine 泄漏
+**框架特定检查：** 根据 `index.json` 的 `knowledge_checklist.pitfalls` 中记录的框架高频错误逐项对照代码检查。详细陷阱速查见 `references/code-verification.md` 的「框架高频陷阱速查」表。常见高风险模式：
+- Python → 可变默认参数、缩进混用
+- JavaScript/React → useEffect 依赖数组遗漏、setState 异步性
+- Rust → clone() 滥用、unwrap() panic
+- Go → err 未处理、goroutine 泄漏
+- TypeScript → any 滥用、泛型约束缺失
 
 **代码提取与自动化语法验证：** 按「先分类、再探测工具链、最后按语言跑验证命令」三步骤进行。完整流程和按语言的验证命令见 `references/code-verification.md`。
 
