@@ -18,7 +18,8 @@
 - **🔍 联网搜索** — 自动搜索官方文档、知名教程、技术博客作为知识来源
 - **📝 教科书级质量** — 每章包含生活类比 → 原理推导 → 代码实战 → 练习 → 小结
 - **👀 本地阅读** — 内置 Web 阅读器，浏览器查看已生成的 Markdown 教程
-- **📋 质量审查** — 8 维度自动审查（代码可运行性、难度曲线、内容重复等）
+- **📋 质量审查** — 10 维度自动审查（代码可运行性、跨章引用、难度曲线、内容重复、个性化、结构完整性、知识讲解深度、类比质量、练习质量、语言难度），总分 /55
+- **🔄 反馈闭环** — 审查发现的模式问题自动写入 memory，下次生成教程时自动加载改进建议
 - **📡 一键发布** — 支持发布到博客园、微信公众号
 
 ### 快速开始
@@ -80,7 +81,7 @@ cp .env.example .env
 /learn-review
 ```
 
-按 8 个维度打分（总分 /55），输出问题清单和修复建议。可选择自动修复发现的问题。
+按 10 个维度打分（总分 /55），输出问题清单和修复建议。审查发现的模式问题自动写入 memory，下次生成教程时自动加载改进建议。可选择自动修复发现的问题。
 
 #### 5. 本地阅读
 
@@ -219,7 +220,8 @@ An AI-powered tutorial generator. Input what you want to learn, and get a textbo
 - **🔍 Web Search** — Automatically searches official docs, top tutorials, and tech blogs as knowledge sources
 - **📝 Textbook-Quality Structure** — Each chapter follows: analogy → principle → code walkthrough → exercises → summary
 - **👀 Local Reader** — Built-in web reader with table of contents, Markdown rendering, and syntax highlighting
-- **📋 Auto Review** — 8-dimension quality scoring (code executability, difficulty curve, content duplication, etc.)
+- **📋 Auto Review** — 10-dimension quality scoring (code executability, cross-chapter references, difficulty curve, content duplication, personalization, structural integrity, knowledge depth, analogy quality, exercise quality, language match), max /55
+- **🔄 Feedback Loop** — Pattern issues discovered during review are auto-written to memory and auto-loaded by the next tutorial generation
 - **📡 One-Click Publish** — Publish to CNBlog or WeChat Official Account with one command
 
 ### Quick Start
@@ -281,7 +283,7 @@ After generation completes, you'll be prompted to run a quality review.
 /learn-review
 ```
 
-Scores across 8 dimensions (max /55), outputs a problem list with fix suggestions. Auto-fix is available.
+Scores across 10 dimensions (max /55), outputs a problem list with fix suggestions. Pattern issues are auto-saved to memory for the next tutorial generation. Auto-fix is available.
 
 #### 5. Read Locally
 
@@ -403,6 +405,7 @@ lesson/
 │   └── publish-server/      # WeChat proxy server
 ├── .claude/skills/
 │   ├── learn/               # Tutorial generation skill
-│   └── learn-review/        # Quality review skill
+│   ├── learn-review/        # Quality review skill
+│   └── _shared/             # Shared resources (chapter template, user levels, schema)
 └── memory/                  # Project memory files
 ```
